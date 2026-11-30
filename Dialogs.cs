@@ -507,8 +507,8 @@ automatically and produces a receipt and reports.
 
 GETTING STARTED
 1. Dashboard    - KPI cards, 7-day sales chart and recent transactions.
-2. New Sale     - search a product, add it to the cart, set quantity,
-                  choose customer and payment method, then Complete Sale.
+2. New Sale     - scan/search a product or tap a quick tile, use the +/- buttons
+                  to set quantity, choose customer/payment, then press F2 to pay.
 3. Products     - add/edit products, filter by category, see low-stock rows.
 4. Receive Stock - post a supplier delivery; stock levels and movement log
                   are updated in the same transaction.
@@ -524,6 +524,8 @@ KEYBOARD SHORTCUTS
 Ctrl+N  New Sale          Ctrl+P  Products
 Ctrl+R  Receive Stock     Ctrl+H  Sales History
 Ctrl+U  Customers         Ctrl+G  Report Center
+F3      Focus scan box    F2      Complete sale (in Point of Sale)
+Delete  Remove selected cart line
 Alt+F4  Exit
 
 TRANSACTION SAFETY
