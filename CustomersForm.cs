@@ -24,24 +24,6 @@ public sealed class CustomersForm : Form
 
     private void BuildInterface()
     {
-        Panel top = new Panel { Dock = DockStyle.Top, Height = 58, BackColor = Color.White, Padding = new Padding(14, 12, 0, 0) };
-        _search.Location = new Point(14, 13);
-        _search.Size = new Size(280, 30);
-        _search.PlaceholderText = "Search name or phone...";
-        _search.TextChanged += (s, e) => LoadCustomers();
-
-        Button add = Theme.ActionButton("Add Customer", "add", true);
-        add.Location = new Point(320, 7);
-        add.Click += (s, e) => AddCustomer();
-        Button edit = Theme.ActionButton("Edit", "edit");
-        edit.Location = new Point(440, 7);
-        edit.Click += (s, e) => EditCustomer();
-        Button delete = Theme.ActionButton("Delete", "delete");
-        delete.Location = new Point(545, 7);
-        delete.Click += (s, e) => DeleteCustomer();
-        top.Controls.AddRange(new Control[] { _search, add, edit, delete });
-        Controls.Add(top);
-
         SplitContainer split = new SplitContainer
         {
             Dock = DockStyle.Fill,
@@ -49,11 +31,86 @@ public sealed class CustomersForm : Form
             SplitterDistance = 340,
             BackColor = Theme.Border
         };
-        split.Panel1.BackColor = Color.White;
+        split.Panel1.BackColor = Theme.Paper;
         split.Panel2.BackColor = Theme.Background;
+
+        TableLayoutPanel listHost = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 1,
+            RowCount = 2,
+            BackColor = Theme.Paper,
+            Margin = Padding.Empty,
+            Padding = Padding.Empty
+        };
+        listHost.RowStyles.Add(new RowStyle(SizeType.Absolute, 62));
+        listHost.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+
+        Panel toolbar = new Panel
+        {
+            Dock = DockStyle.Fill,
+            BackColor = Theme.Paper,
+            Margin = Padding.Empty,
+            Padding = new Padding(16, 10, 16, 10)
+        };
+        toolbar.Paint += (sender, e) =>
+        {
+            using Pen pen = new Pen(Theme.Border);
+            e.Graphics.DrawLine(pen, 0, toolbar.Height - 1, toolbar.Width, toolbar.Height - 1);
+        };
+
+        TableLayoutPanel toolbarLayout = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 2,
+            RowCount = 1,
+            BackColor = Theme.Paper,
+            Margin = Padding.Empty,
+            Padding = Padding.Empty
+        };
+        toolbarLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        toolbarLayout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+
+        _search.Dock = DockStyle.Fill;
+        _search.Margin = new Padding(0, 6, 16, 6);
+        _search.PlaceholderText = "Search name or phone...";
+        _search.TextChanged += (s, e) => LoadCustomers();
+        toolbarLayout.Controls.Add(_search, 0, 0);
+
+        FlowLayoutPanel actions = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            FlowDirection = FlowDirection.RightToLeft,
+            WrapContents = false,
+            BackColor = Theme.Paper,
+            Margin = Padding.Empty,
+            Padding = Padding.Empty
+        };
+        Button add = Theme.ActionButton("Add Customer", "add", true);
+        add.AutoSize = false;
+        add.Size = new Size(140, 36);
+        add.Margin = new Padding(8, 6, 0, 0);
+        add.Click += (s, e) => AddCustomer();
+        Button edit = Theme.ActionButton("Edit", "edit");
+        edit.AutoSize = false;
+        edit.Size = new Size(88, 36);
+        edit.Margin = new Padding(8, 6, 0, 0);
+        edit.Click += (s, e) => EditCustomer();
+        Button delete = Theme.ActionButton("Delete", "delete");
+        delete.AutoSize = false;
+        delete.Size = new Size(94, 36);
+        delete.Margin = new Padding(8, 6, 0, 0);
+        delete.Click += (s, e) => DeleteCustomer();
+        actions.Controls.Add(add);
+        actions.Controls.Add(edit);
+        actions.Controls.Add(delete);
+        toolbarLayout.Controls.Add(actions, 1, 0);
+        toolbar.Controls.Add(toolbarLayout);
+        listHost.Controls.Add(toolbar, 0, 0);
 
         Theme.StyleGrid(_grid);
         _grid.Dock = DockStyle.Fill;
+        _grid.Margin = Padding.Empty;
         _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "ID", DataPropertyName = "Id", Width = 55 });
         _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Name", DataPropertyName = "Name", Width = 190 });
         _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Phone", DataPropertyName = "Phone", Width = 140 });
@@ -65,9 +122,10 @@ public sealed class CustomersForm : Form
             DefaultCellStyle = new DataGridViewCellStyle { Format = "KSh N2", Alignment = DataGridViewContentAlignment.MiddleRight }
         });
         _grid.SelectionChanged += (s, e) => LoadCustomerSales();
-        split.Panel1.Controls.Add(_grid);
+        listHost.Controls.Add(_grid, 0, 1);
+        split.Panel1.Controls.Add(listHost);
 
-        Panel detail = new Panel { Dock = DockStyle.Fill, AutoScroll = true, Padding = new Padding(18, 14, 18, 14), BackColor = Color.White };
+        Panel detail = new Panel { Dock = DockStyle.Fill, AutoScroll = true, Padding = new Padding(18, 14, 18, 14), BackColor = Theme.Paper };
         _detailName.Location = new Point(18, 14);
         _detailContact.Location = new Point(18, 48);
         _sales.Location = new Point(18, 82);

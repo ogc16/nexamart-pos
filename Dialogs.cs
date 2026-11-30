@@ -489,7 +489,7 @@ public sealed class HelpForm : Form
             ReadOnly = true,
             ScrollBars = ScrollBars.Both,
             Dock = DockStyle.Fill,
-            Font = new Font("Consolas", 10F),
+            Font = Theme.Sans(10F),
             BackColor = Color.FromArgb(250, 251, 253),
             Text = GuideText
         };

@@ -45,6 +45,12 @@ internal static class Program
             return;
         }
 
+        using var splash = new SplashScreen();
+        splash.Show();
+        Application.DoEvents();
+        Thread.Sleep(1500);
+        splash.Close();
+
         Application.Run(new MainForm(captureDirectory));
     }
 

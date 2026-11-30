@@ -106,15 +106,15 @@ public static class QrService
 
             using (SolidBrush band = new SolidBrush(Theme.Primary))
                 graphics.FillRectangle(band, 0, 0, width, 54);
-            using (Font titleFont = new Font("Segoe UI", 17F, FontStyle.Bold))
+            using (Font titleFont = Theme.Sans(17F, FontStyle.Bold))
                 graphics.DrawString("NEXAMART POS", titleFont, Brushes.White, new PointF(16, 12));
 
             graphics.DrawImage(qr, new Rectangle(24, 72, 150, 150));
-            using (Font noteFont = new Font("Segoe UI", 9F, FontStyle.Bold))
+            using (Font noteFont = Theme.Sans(9F, FontStyle.Bold))
             using (SolidBrush noteBrush = new SolidBrush(Theme.Primary))
                 graphics.DrawString("Scan to verify this receipt", noteFont, noteBrush, new PointF(24, 228));
 
-            using (Font detailFont = new Font("Segoe UI", 9F))
+            using (Font detailFont = Theme.Sans(9F))
             using (SolidBrush detailBrush = new SolidBrush(Theme.Text))
             {
                 graphics.DrawString("Invoice: " + invoice, detailFont, detailBrush, new PointF(190, 78));
@@ -122,7 +122,7 @@ public static class QrService
                 graphics.DrawString("Issued by NexaMart POS", detailFont, detailBrush, new PointF(190, 122));
             }
 
-            using Font mono = new Font("Consolas", 9F);
+            using Font mono = Theme.Sans(9F);
             using SolidBrush textBrush = new SolidBrush(Theme.Text);
             float y = 250;
             foreach (string line in receiptText.Split('\n'))
@@ -142,12 +142,12 @@ public static class QrService
             graphics.Clear(Color.White);
             using SolidBrush band = new SolidBrush(Theme.Primary);
             graphics.FillRectangle(band, 0, 0, 320, 46);
-            using Font title = new Font("Segoe UI", 13F, FontStyle.Bold);
+            using Font title = Theme.Sans(13F, FontStyle.Bold);
             graphics.DrawString("NEXAMART", title, Brushes.White, new PointF(14, 11));
 
             graphics.DrawImage(qr, new Rectangle(60, 62, 200, 200));
-            using Font nameFont = new Font("Segoe UI", 10F, FontStyle.Bold);
-            using Font small = new Font("Segoe UI", 9F);
+            using Font nameFont = Theme.Sans(10F, FontStyle.Bold);
+            using Font small = Theme.Sans(9F);
             using SolidBrush brush = new SolidBrush(Theme.Text);
             StringFormat centre = new StringFormat { Alignment = StringAlignment.Center };
             graphics.DrawString(product.Name, nameFont, brush, new RectangleF(8, 272, 304, 20), centre);
