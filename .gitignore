@@ -1,0 +1,19 @@
+# Build output
+bin/
+obj/
+publish/
+.vs/
+*.user
+
+# Runtime data and local databases
+Data/
+*.db
+*.db-shm
+*.db-wal
+
+# Release packages (uploaded as GitHub Release assets instead)
+*.zip
+
+# OS clutter
+Thumbs.db
+.DS_Store
