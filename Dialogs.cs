@@ -1,6 +1,8 @@
 using System;
 using System.Data;
 using System.Drawing;
+using System.Drawing.Imaging;
+using System.Drawing.Printing;
 using System.Linq;
 using System.Text;
 using System.Windows.Forms;
@@ -249,13 +251,63 @@ public sealed class CustomerEditForm : Form
 
 public sealed class ReceiptForm : Form
 {
+    private readonly DataRow _sale;
+    private readonly string _receiptText;
+    private readonly Bitmap _qr;
+    private readonly Bitmap _receiptImage;
+
     public ReceiptForm(string invoice)
     {
         Text = "Receipt - " + invoice;
-        ClientSize = new Size(520, 620);
+        ClientSize = new Size(560, 680);
         StartPosition = FormStartPosition.CenterParent;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         BackColor = Color.White;
+
+        DataTable sale = Database.Query(@"SELECT s.*, c.Name AS Customer, c.Phone AS Phone
+                                          FROM Sales s JOIN Customers c ON c.Id = s.CustomerId
+                                          WHERE s.InvoiceNo = @invoice",
+            command => command.Parameters.AddWithValue("@invoice", invoice));
+
+        if (sale.Rows.Count == 0)
+        {
+            Controls.Add(new Label { Text = "Receipt not found.", Dock = DockStyle.Fill, Font = Theme.UiFont, TextAlign = ContentAlignment.MiddleCenter });
+            return;
+        }
+
+        _sale = sale.Rows[0];
+        _receiptText = BuildReceipt(_sale);
+        _qr = QrService.Encode(QrService.ReceiptPayload(_sale), 6);
+        _receiptImage = QrService.ReceiptImage(_receiptText, invoice, _qr);
+
+        Panel top = new Panel { Dock = DockStyle.Top, Height = 250, BackColor = Color.White, Padding = new Padding(16, 12, 16, 12) };
+        PictureBox picture = new PictureBox
+        {
+            Image = _qr,
+            SizeMode = PictureBoxSizeMode.Zoom,
+            Location = new Point(16, 12),
+            Size = new Size(160, 160)
+        };
+        Label verify = new Label
+        {
+            Text = "Scan this QR to verify the receipt.\n\n" + QrService.ReceiptPayload(_sale),
+            Font = Theme.SmallFont,
+            ForeColor = Theme.Text,
+            Location = new Point(190, 18),
+            MaximumSize = new Size(340, 110),
+            AutoSize = true
+        };
+        Button save = Theme.ActionButton("Save Receipt PNG", "report");
+        save.Location = new Point(190, 152);
+        save.Click += SaveReceipt;
+        Button print = Theme.ActionButton("Print", "receipt");
+        print.Location = new Point(348, 152);
+        print.Click += PrintReceipt;
+        Button close = Theme.ActionButton("Close", "exit");
+        close.Location = new Point(190, 198);
+        close.Click += (s, e) => Close();
+        top.Controls.AddRange(new Control[] { picture, verify, save, print, close });
+        Controls.Add(top);
 
         TextBox receipt = new TextBox
         {
@@ -266,21 +318,61 @@ public sealed class ReceiptForm : Form
             Dock = DockStyle.Fill,
             Font = Theme.MonoFont,
             BackColor = Color.FromArgb(250, 251, 253),
-            Text = BuildReceipt(invoice)
+            Text = _receiptText
         };
         Controls.Add(receipt);
     }
 
-    private static string BuildReceipt(string invoice)
+    private void SaveReceipt(object sender, EventArgs e)
     {
-        DataTable sale = Database.Query(@"SELECT s.*, c.Name AS Customer, c.Phone AS Phone
-                                          FROM Sales s JOIN Customers c ON c.Id = s.CustomerId
-                                          WHERE s.InvoiceNo = @invoice",
-            command => command.Parameters.AddWithValue("@invoice", invoice));
+        string invoice = _sale["InvoiceNo"].ToString();
+        using SaveFileDialog dialog = new SaveFileDialog
+        {
+            Filter = "PNG image|*.png",
+            FileName = "Receipt_" + invoice + ".png"
+        };
+        if (dialog.ShowDialog(this) != DialogResult.OK) return;
+        try
+        {
+            _receiptImage.Save(dialog.FileName, ImageFormat.Png);
+            MessageBox.Show("Receipt saved as a PNG with its verification QR code.",
+                "Receipt Saved", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+        catch (Exception exception)
+        {
+            MessageBox.Show("Could not save the receipt.\n\n" + exception.Message,
+                "Save Failed", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+    }
 
-        if (sale.Rows.Count == 0) return "Receipt not found.";
+    private void PrintReceipt(object sender, EventArgs e)
+    {
+        using PrintDocument document = new PrintDocument { DocumentName = "Receipt " + _sale["InvoiceNo"] };
+        document.PrintPage += (sender2, args) =>
+        {
+            RectangleF bounds = args.PageBounds;
+            float scale = Math.Min(bounds.Width / _receiptImage.Width, bounds.Height / _receiptImage.Height);
+            int width = (int)(_receiptImage.Width * scale);
+            int height = (int)(_receiptImage.Height * scale);
+            int x = (int)(bounds.X + (bounds.Width - width) / 2);
+            int y = (int)(bounds.Y + (bounds.Height - height) / 2);
+            args.Graphics.DrawImage(_receiptImage, new Rectangle(x, y, width, height));
+        };
+        using PrintDialog dialog = new PrintDialog { Document = document };
+        try
+        {
+            if (dialog.ShowDialog(this) == DialogResult.OK) document.Print();
+        }
+        catch (Exception exception)
+        {
+            MessageBox.Show("Could not print the receipt.\n\n" + exception.Message,
+                "Print Failed", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+    }
 
-        DataRow row = sale.Rows[0];
+    private static string BuildReceipt(DataRow row)
+    {
+        string invoice = row["InvoiceNo"].ToString();
         StringBuilder text = new StringBuilder();
         text.AppendLine("====================================================");
         text.AppendLine("                 NEXAMART POS");
@@ -326,6 +418,62 @@ public sealed class ReceiptForm : Form
     }
 }
 
+public sealed class ItemQrForm : Form
+{
+    private readonly Bitmap _label;
+    private readonly Product _product;
+
+    public ItemQrForm(Product product)
+    {
+        _product = product;
+        Text = "Item QR Label - " + product.Name;
+        ClientSize = new Size(380, 450);
+        StartPosition = FormStartPosition.CenterParent;
+        FormBorderStyle = FormBorderStyle.FixedDialog;
+        BackColor = Color.White;
+        Font = Theme.UiFont;
+
+        Bitmap qr = QrService.Encode(QrService.ItemPayload(product), 7);
+        _label = QrService.ItemLabel(product, qr);
+
+        PictureBox picture = new PictureBox
+        {
+            Image = _label,
+            SizeMode = PictureBoxSizeMode.Zoom,
+            Location = new Point(28, 16),
+            Size = new Size(320, 360)
+        };
+        Button save = Theme.ActionButton("Save Label PNG", "report");
+        save.Location = new Point(34, 386);
+        save.Click += SaveLabel;
+        Button close = Theme.ActionButton("Close", "exit");
+        close.Location = new Point(196, 386);
+        close.Click += (s, e) => Close();
+        Controls.AddRange(new Control[] { picture, save, close });
+    }
+
+    private void SaveLabel(object sender, EventArgs e)
+    {
+        using SaveFileDialog dialog = new SaveFileDialog
+        {
+            Filter = "PNG image|*.png",
+            FileName = "QR_" + _product.Sku + ".png"
+        };
+        if (dialog.ShowDialog(this) != DialogResult.OK) return;
+        try
+        {
+            _label.Save(dialog.FileName, ImageFormat.Png);
+            MessageBox.Show("Item QR label saved. Print it and scan it at the POS.",
+                "Label Saved", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+        catch (Exception exception)
+        {
+            MessageBox.Show("Could not save the label.\n\n" + exception.Message,
+                "Save Failed", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+    }
+}
+
 public sealed class HelpForm : Form
 {
     public HelpForm()
@@ -367,6 +515,10 @@ GETTING STARTED
 5. Customers    - maintain customer records and view purchase history.
 6. Sales History - filter sales by date and view line items or receipts.
 7. Report Center - sales, product and inventory reports via the tree view.
+8. QR Scanning   - point a QR scanner at the scan box and press Enter, use
+                    ""From Image"" to decode a QR file, or type the SKU directly.
+9. QR Labels     - select a product and press ""Item QR"" to print/save a label.
+10. Receipt QR   - completed sales show a signed QR receipt you can save or print.
 
 KEYBOARD SHORTCUTS
 Ctrl+N  New Sale          Ctrl+P  Products
@@ -388,6 +540,8 @@ Foreign keys and CHECK constraints are enforced by SQLite.
 
 TIPS
 - Double-click a product in Point of Sale to add it to the cart.
+- Most QR scanners behave like a keyboard: just focus the scan box and scan.
+- Receipt QR codes contain the invoice, date, total and a SHA-256 fingerprint.
 - Edit the quantity cell in the cart; totals recalculate immediately.
 - Orange rows in Products mean stock is at or below the reorder level.
 - Delete is blocked for records that are referenced by past transactions.

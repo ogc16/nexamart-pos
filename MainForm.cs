@@ -24,7 +24,7 @@ public sealed class MainForm : Form
     private readonly string[] _captureSteps =
     {
         "dashboard", "products", "pos", "customers",
-        "transactions", "reports", "restock"
+        "transactions", "reports", "restock", "itemqr", "receiptqr"
     };
 
     private Timer _captureTimer;
@@ -236,6 +236,22 @@ public sealed class MainForm : Form
                 break;
             case "restock":
                 OpenChild<RestockForm>();
+                break;
+            case "itemqr":
+                Product qrProduct = Database.GetProducts().FirstOrDefault();
+                if (qrProduct != null)
+                {
+                    ItemQrForm label = new ItemQrForm(qrProduct) { TopMost = true };
+                    label.Show();
+                }
+                break;
+            case "receiptqr":
+                string qrInvoice = Convert.ToString(Database.Scalar("SELECT InvoiceNo FROM Sales ORDER BY Id DESC LIMIT 1"));
+                if (!string.IsNullOrEmpty(qrInvoice))
+                {
+                    ReceiptForm receipt = new ReceiptForm(qrInvoice) { TopMost = true };
+                    receipt.Show();
+                }
                 break;
         }
 

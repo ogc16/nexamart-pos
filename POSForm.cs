@@ -15,6 +15,18 @@ public sealed class POSForm : Form
     private readonly List<CartLine> _cart = new List<CartLine>();
     private readonly ListView _products = Theme.CreateListView();
     private readonly TextBox _productSearch = new TextBox { Font = Theme.UiFont, Dock = DockStyle.Fill };
+    private readonly TextBox _scanInput = new TextBox
+    {
+        Font = Theme.UiFont,
+        PlaceholderText = "Scan QR or type SKU, press Enter..."
+    };
+    private readonly Label _scanFeedback = new Label
+    {
+        Text = "Scanner ready",
+        Font = Theme.SmallFont,
+        ForeColor = Theme.Muted,
+        AutoSize = true
+    };
     private readonly DataGridView _cartGrid = new DataGridView();
     private readonly ComboBox _customer = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.UiFont };
     private readonly ComboBox _payment = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.UiFont };
@@ -83,6 +95,33 @@ public sealed class POSForm : Form
         };
         split.Panel1.BackColor = Color.White;
         split.Panel2.BackColor = Theme.Background;
+
+        Panel scanPanel = new Panel
+        {
+            Dock = DockStyle.Top,
+            Height = 78,
+            BackColor = Color.FromArgb(244, 249, 253),
+            Padding = new Padding(14, 8, 14, 8)
+        };
+        Label scanLabel = new Label { Text = "QR Scan", Font = Theme.SmallFont, ForeColor = Theme.Muted, Location = new Point(14, 12), AutoSize = true };
+        _scanInput.Location = new Point(76, 8);
+        _scanInput.Size = new Size(300, 30);
+        _scanInput.KeyDown += (s, e) =>
+        {
+            if (e.KeyCode != Keys.Enter) return;
+            e.Handled = true;
+            e.SuppressKeyPress = true;
+            ProcessScan(_scanInput.Text);
+        };
+        _scanFeedback.Location = new Point(14, 46);
+        Button decodeImage = Theme.ActionButton("From Image", "search");
+        decodeImage.Location = new Point(238, 40);
+        decodeImage.Click += (s, e) => ScanFromImage();
+        Button itemQr = Theme.ActionButton("Item QR", "product");
+        itemQr.Location = new Point(356, 40);
+        itemQr.Click += (s, e) => ShowItemQr();
+        scanPanel.Controls.AddRange(new Control[] { scanLabel, _scanInput, _scanFeedback, decodeImage, itemQr });
+        split.Panel1.Controls.Add(scanPanel);
 
         Panel searchPanel = new Panel { Dock = DockStyle.Top, Height = 56, BackColor = Color.White, Padding = new Padding(14, 13, 14, 13) };
         _productSearch.Location = new Point(14, 13);
@@ -189,11 +228,20 @@ public sealed class POSForm : Form
             MessageBox.Show("Choose a product from the list first.", "Point of Sale", MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
         }
+        AddProductToCart((Product)_products.SelectedItems[0].Tag);
+    }
 
-        Product product = (Product)_products.SelectedItems[0].Tag;
+    private void AddProductToCart(Product product)
+    {
+        if (product == null)
+        {
+            SetScanFeedback("Unknown product.", Theme.Danger);
+            return;
+        }
         if (product.StockLevel <= 0)
         {
             MessageBox.Show(product.Name + " is out of stock.", "Point of Sale", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            SetScanFeedback(product.Name + " is out of stock.", Theme.Danger);
             return;
         }
 
@@ -209,8 +257,78 @@ public sealed class POSForm : Form
         else
         {
             MessageBox.Show("No more stock available for " + product.Name + ".", "Point of Sale", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            SetScanFeedback("Stock limit reached for " + product.Name + ".", Theme.Danger);
+            return;
         }
         RefreshCart();
+        SetScanFeedback("Added " + product.Name, Theme.Success);
+    }
+
+    private void SetScanFeedback(string message, Color colour)
+    {
+        _scanFeedback.Text = message;
+        _scanFeedback.ForeColor = colour;
+    }
+
+    private void ProcessScan(string payload)
+    {
+        string sku = QrService.SkuFromPayload(payload);
+        if (string.IsNullOrWhiteSpace(sku))
+        {
+            SetScanFeedback("Scan was empty.", Theme.Danger);
+            return;
+        }
+
+        Product product = Database.GetProductBySku(sku);
+        if (product == null)
+        {
+            SetScanFeedback("No product found for " + sku + ".", Theme.Danger);
+            _scanInput.Clear();
+            _scanInput.Focus();
+            return;
+        }
+
+        AddProductToCart(product);
+        _scanInput.Clear();
+        _scanInput.Focus();
+    }
+
+    private void ScanFromImage()
+    {
+        using OpenFileDialog dialog = new OpenFileDialog
+        {
+            Title = "Open QR code image",
+            Filter = "QR image|*.png;*.jpg;*.jpeg;*.bmp;*.gif"
+        };
+        if (dialog.ShowDialog(this) != DialogResult.OK) return;
+
+        try
+        {
+            using Bitmap image = new Bitmap(dialog.FileName);
+            string payload = QrService.Decode(image);
+            if (string.IsNullOrWhiteSpace(payload))
+            {
+                SetScanFeedback("No QR code found in that image.", Theme.Danger);
+                return;
+            }
+            ProcessScan(payload);
+        }
+        catch (Exception exception)
+        {
+            MessageBox.Show("Could not read that image.\n\n" + exception.Message,
+                "QR Decode Failed", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+    }
+
+    private void ShowItemQr()
+    {
+        if (_products.SelectedItems.Count == 0)
+        {
+            MessageBox.Show("Choose a product first to generate its QR label.",
+                "Item QR", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
+        new ItemQrForm((Product)_products.SelectedItems[0].Tag).ShowDialog(this);
     }
 
     private void RemoveSelected()
@@ -382,5 +500,8 @@ public sealed class POSForm : Form
         _payment.SelectedIndex = 0;
         _discount.Value = 0;
         RefreshCart();
+        Product sample = Database.GetProducts().FirstOrDefault();
+        if (sample != null) _scanInput.Text = QrService.ItemPayload(sample);
+        SetScanFeedback("Scanner ready - try From Image or press Enter", Theme.Muted);
     }
 }
