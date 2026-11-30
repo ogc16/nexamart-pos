@@ -31,6 +31,8 @@ public class Customer
     public string Email { get; set; }
     public string CreatedAt { get; set; }
     public decimal TotalSpend { get; set; }
+
+    public override string ToString() => Name;
 }
 
 public class CartLine

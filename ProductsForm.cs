@@ -184,7 +184,7 @@ public sealed class ProductsForm : Form
             MessageBox.Show("Select a product first.", "Receive Stock", MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
         }
-        ((MainForm)MdiParent).OpenChild(new RestockForm(product.Id));
+        MainForm.Current.OpenChild(new RestockForm(product.Id));
     }
 
     private void DeleteProduct(object sender, EventArgs e)
