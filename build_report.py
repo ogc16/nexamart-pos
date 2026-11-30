@@ -224,6 +224,11 @@ coverage = [
         "Segoe UI typography, navy/teal palette, generated icons, docked panels, colour-coded low stock, shortcuts, validation and status bar.",
         "Theme.cs and all screenshots",
     ],
+    [
+        "f) QR item scanning and QR receipts",
+        "QRCoder generates SKU labels and signed receipt QRs; ZXing.Net decodes scans from keyboard wedge input or image files; receipts can be saved as PNG or printed.",
+        "QrService.cs, POSForm.cs, Dialogs.cs; screenshots 08-09",
+    ],
 ]
 story.append(data_table(coverage, [150, 380, 240]))
 
@@ -310,6 +315,15 @@ decisions = [
         "listings cannot drift out of sync with the submitted project. Long source lines are wrapped for "
         "printing with four-space continuation indents.",
     ),
+    (
+        "14. QR decisions",
+        "Item QR payloads use a short prefix plus SKU (NEXAMART:ITEM:<SKU>) so a scan is unambiguous and "
+        "maps directly to the Products.Sku unique key. Keyboard-wedge scanners are treated as fast text "
+        "entry followed by Enter; image scanning uses ZXing.Net for shops without a scanner. Receipt QRs "
+        "carry invoice, timestamp, total and a six-byte SHA-256 fingerprint so a printed receipt can be "
+        "checked without exposing customer details. GDI+ rows are copied without stride padding before "
+        "ZXing decodes them, which was verified by an encode/decode self-test.",
+    ),
 ]
 for title, text in decisions:
     story.append(para(title, heading2))
@@ -322,7 +336,7 @@ children = [
     ["Child form", "Purpose", "Key controls"],
     ["DashboardForm", "KPI cards, 7-day bar chart, recent sales, quick actions", "GDI+ chart, ListView, FlowLayoutPanel"],
     ["ProductsForm", "Browse/filter/add/edit/delete products and see low stock", "TreeView, ListView, ImageList, ToolStrip, ContextMenuStrip"],
-    ["POSForm", "Create a sale: cart, discount, VAT, payment, receipt", "ListView, DataGridView, ComboBox, NumericUpDown"],
+    ["POSForm", "Create a sale: cart, discount, VAT, payment, QR scan and QR receipt", "ListView, DataGridView, ComboBox, NumericUpDown, scan TextBox"],
     ["CustomersForm", "Maintain customers and view their purchase history", "DataGridView, ListView, AutoScroll panel"],
     ["TransactionsForm", "Filter and inspect past sales and line items", "DateTimePicker, ListView, split view"],
     ["ReportsForm", "Six SQL reports selected from a tree", "TreeView, ImageList, DataGridView"],
@@ -333,7 +347,8 @@ story.append(data_table(children, [125, 320, 325]))
 story.append(para("Sale transaction sequence", heading2))
 story.append(
     para(
-        "1) User adds products to the cart and totals are recalculated on every edit. "
+        "1) User adds products by clicking, by scanning an item QR (or typing its SKU), or by decoding a "
+        "QR image; totals are recalculated on every edit. "
         "2) Complete Sale opens a connection and BEGIN TRANSACTION. "
         "3) NextInvoice generates an invoice number inside that transaction to avoid duplicates. "
         "4) The Sales header is inserted. "
@@ -371,6 +386,8 @@ captions = {
     "05_transactions.png": "Screenshot 5 - Sales History: date filter, transaction list, line items and receipt action.",
     "06_reports.png": "Screenshot 6 - Report Center: TreeView navigation driving a SQL report in a DataGridView.",
     "07_restock.png": "Screenshot 7 - Receive Stock: supplier receipt form and the stock-movement audit list.",
+    "08_itemqr.png": "Screenshot 8 - Item QR: generated QR label for the selected product, ready to save and print.",
+    "09_receiptqr.png": "Screenshot 9 - QR receipt: formatted receipt with a signed verification QR and save/print actions.",
 }
 for filename, text in captions.items():
     path = SCREENSHOTS / filename
@@ -390,8 +407,9 @@ story.append(
         "Open a terminal in the NexaMartPOS folder and run: dotnet build, then dotnet run (or run "
         "bin/Debug/net10.0-windows/NexaMartPOS.exe). The database is created automatically on first "
         "launch in bin/Debug/net10.0-windows/Data/nexamart.db. To reproduce the screenshots, run: "
-        "NexaMartPOS.exe --capture=Screenshots. For distribution, a self-contained single-file build "
-        "is provided at publish/win-x64/NexaMartPOS.exe (also zipped as NexaMartPOS_v1.0_win-x64.zip); "
+        "NexaMartPOS.exe --capture=Screenshots. Run NexaMartPOS.exe --qrselftest to check that item and "
+        "receipt QR payloads survive encoding and decoding. For distribution, a self-contained single-file "
+        "build is provided at publish/win-x64/NexaMartPOS.exe (also zipped as NexaMartPOS_v1.1_win-x64.zip); "
         "it needs no .NET installation and creates its database on first run."
     )
 )
@@ -407,9 +425,10 @@ except sqlite3.Error:
 
 verification = [["Check", "Result"]]
 verification.append(["dotnet build", "Succeeded - 0 warnings, 0 errors"])
+verification.append(["--qrselftest", "Item and receipt QR round-trips passed"])
 for table, count in counts.items():
     verification.append([table + " rows", str(count)])
-verification.append(["Screenshots captured", "7 PNG files, actual application windows"])
+verification.append(["Screenshots captured", "9 PNG files, actual application windows"])
 verification.append(["Report generation", "Built directly from the submitted source files"])
 story.append(data_table(verification, [300, 470]))
 story.append(Spacer(1, 6))
@@ -418,7 +437,9 @@ story.append(
         "Manual test suggestion: open New Sale, add two products, change a quantity, set a discount, "
         "choose M-Pesa and click Complete Sale. The invoice appears, stock falls by the sold quantities, "
         "the sale appears in Sales History, and the movement log records two negative changes. "
-        "To test rollback, reduce a product's stock to zero in Products and try to sell it: the GUI blocks the add."
+        "To test QR scanning, select a product, press Item QR, save the label, then scan it (or press "
+        "From Image and open the saved PNG) and confirm the item is added. To test rollback, reduce a "
+        "product's stock to zero in Products and try to sell it: the GUI blocks the add."
     )
 )
 
@@ -447,6 +468,7 @@ files = [
     "ReportsForm.cs",
     "RestockForm.cs",
     "Dialogs.cs",
+    "QrService.cs",
 ]
 for filename in files:
     path = ROOT / filename

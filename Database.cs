@@ -97,6 +97,12 @@ public static class Database
         }).ToList();
     }
 
+    public static Product GetProductBySku(string sku)
+    {
+        return GetProducts(sku ?? string.Empty)
+            .FirstOrDefault(product => string.Equals(product.Sku, sku, StringComparison.OrdinalIgnoreCase));
+    }
+
     public static List<Customer> GetCustomers(string search = "")
     {
         string sql = @"SELECT c.*, IFNULL(SUM(s.Total), 0) AS TotalSpend

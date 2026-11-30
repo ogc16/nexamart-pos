@@ -14,6 +14,9 @@ A small shop needs to (1) calculate sales and VAT correctly, (2) know when stock
 - **Usability** — MenuStrip, ToolStrip, ContextMenuStrip, keyboard shortcuts, status bar, consistent navy/teal theme, generated ImageList icons, validation and clear feedback.
 - **Relational SQLite database** — 6 tables with foreign keys, CHECK constraints and indexes; created and seeded automatically on first run.
 - **Reports** — sales by payment method, daily sales, top customers, top sellers, low stock and stock value by category.
+- **QR item scanning** — keyboard-wedge scanners, SKU entry, or decoding a QR from an image; all paths add the matching product to the cart.
+- **QR item labels** — generate and save a printable QR label for any product (`NEXAMART:ITEM:<SKU>`).
+- **QR receipts** — every receipt carries a signed QR (`invoice | date | total | SHA-256 fingerprint`); receipts can be saved as PNG or printed.
 
 ## Screenshots
 
@@ -31,9 +34,13 @@ Captured from the running application (`NexaMartPOS.exe --capture=Screenshots`).
 | --- | --- |
 | ![Sales History](Screenshots/05_transactions.png) | ![Reports](Screenshots/06_reports.png) |
 
-| Receive Stock / movement audit | |
+| Receive Stock / movement audit | Item QR label |
 | --- | --- |
-| ![Receive Stock](Screenshots/07_restock.png) | |
+| ![Receive Stock](Screenshots/07_restock.png) | ![Item QR](Screenshots/08_itemqr.png) |
+
+| QR-verified receipt | |
+| --- | --- |
+| ![Receipt QR](Screenshots/09_receiptqr.png) | |
 
 ## UML diagrams
 
@@ -44,7 +51,11 @@ flowchart LR
     Cashier((Cashier)) --> UC1[Create sale transaction]
     Cashier --> UC2[Select products and set quantities]
     Cashier --> UC3[Apply discount and choose payment method]
-    Cashier --> UC4[Print/view receipt]
+    Cashier --> UC4[Print/view QR-verified receipt]
+    Cashier --> UC4a[Scan item QR or enter SKU]
+    Cashier --> UC4b[Generate printable item QR label]
+    UC4a --> UC1
+    UC4b --> UC6
     Cashier --> UC5[Inspect sales history]
     Manager((Shop manager)) --> UC6[Manage products and categories]
     Manager --> UC7[Receive supplier stock]
@@ -118,6 +129,20 @@ classDiagram
         +Execute(sql)
         +NextInvoice(connection, transaction)
     }
+    class QrService {
+        +Encode(payload) Bitmap
+        +Decode(bitmap) string
+        +ItemPayload(product) string
+        +ReceiptPayload(saleRow) string
+        +ReceiptImage(text, invoice, qr) Bitmap
+    }
+    class ReceiptForm {
+        +SaveReceiptPNG()
+        +PrintReceipt()
+    }
+    class ItemQrForm {
+        +SaveLabelPNG()
+    }
     class MainForm {
         +OpenChild~T~()
         +OpenChild(Form)
@@ -128,6 +153,8 @@ classDiagram
     Product "1" --> "0..*" CartLine : added to cart
     CartLine "0..*" --> "1" Sale : becomes line item
     Customer "1" --> "0..*" Sale : places
+    POSForm ..> QrService : decodes item QR
+    ReceiptForm ..> QrService : encodes verified receipt QR
     MainForm o-- POSForm : hosts
     MainForm o-- ProductsForm : hosts
 ```
@@ -140,6 +167,12 @@ sequenceDiagram
     participant POS as POSForm
     participant DB as SQLite
     Cashier->>POS: Add products / edit quantity
+    alt scanned item QR or typed SKU
+        POS->>POS: Decode payload / extract SKU
+        POS->>DB: SELECT product by SKU
+        DB-->>POS: Matching product
+        POS->>POS: Add matching product to cart
+    end
     POS->>DB: SELECT products
     DB-->>POS: Product list with live stock
     Cashier->>POS: Complete Sale
@@ -227,9 +260,15 @@ To regenerate the screenshots:
 .\bin\Debug\net10.0-windows\NexaMartPOS.exe --capture=Screenshots
 ```
 
+To verify the QR encoder/decoder round-trip without opening the UI:
+
+```powershell
+dotnet run -- --qrselftest
+```
+
 ## Distribution
 
-Download `NexaMartPOS_v1.0_win-x64.zip` from the [Releases](../../releases) page, extract it and run `NexaMartPOS.exe`. It is a self-contained single-file build (`publish/win-x64/NexaMartPOS.exe`) — no .NET install or separate SQLite DLLs are required. On first launch it creates its own `Data/nexamart.db` next to the exe.
+Download `NexaMartPOS_v1.1_win-x64.zip` from the [Releases](../../releases) page, extract it and run `NexaMartPOS.exe`. It is a self-contained single-file build (`publish/win-x64/NexaMartPOS.exe`) — no .NET install or separate SQLite DLLs are required. On first launch it creates its own `Data/nexamart.db` next to the exe.
 
 ## Project layout
 
@@ -239,17 +278,18 @@ NexaMartPOS/
   MainForm.cs           MDI container, MenuStrip, ToolStrip, StatusStrip, capture mode
   DashboardForm.cs      KPI cards, GDI+ chart, recent transactions
   ProductsForm.cs       TreeView + ListView inventory browser
-  POSForm.cs            Cart, VAT/discount, atomic CompleteSale
+  POSForm.cs            Cart, VAT/discount, QR scan box, atomic CompleteSale
   CustomersForm.cs      Customer grid and purchase history
   TransactionsForm.cs   Date-filtered sales history and line items
   ReportsForm.cs        TreeView-driven SQL reports
   RestockForm.cs        Supplier receipts and movement audit
-  Dialogs.cs            Edit dialogs, receipt and help (scrollable text)
+  Dialogs.cs            Edit dialogs, QR receipt, item QR label, help
+  QrService.cs          QRCoder/ZXing wrapper, signed payloads, receipt/label rendering
   Database.cs           SQLite connection helpers, schema loader, seed data
   Models.cs             Domain models
   Theme.cs              Colours, fonts, generated icons, shared control styling
   schema.sql            Relational schema, constraints and indexes
-  Screenshots/          Seven captured application windows
+  Screenshots/          Nine captured application windows (including QR views)
   build_report.py       Regenerates the assignment PDF from source + DB
 ```
 
@@ -262,7 +302,7 @@ NexaMartPOS/
 
 ## Tests / verification
 
-`dotnet build` completes with 0 warnings and 0 errors. First-run seed data: 8 categories, 19 products, 5 customers, 9 sales, 27 sale items and 27 stock movements. A manual end-to-end test is described in section 6 of the PDF report.
+`dotnet build` completes with 0 warnings and 0 errors. `dotnet run -- --qrselftest` verifies that item and receipt QR payloads survive encode → decode unchanged. First-run seed data: 8 categories, 19 products, 5 customers, 9 sales, 27 sale items and 27 stock movements. A manual end-to-end test is described in section 6 of the PDF report.
 
 ## License
 
