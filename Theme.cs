@@ -8,53 +8,81 @@ namespace NexaMartPOS;
 
 public static class Theme
 {
-    public static readonly Color Primary = Color.FromArgb(17, 62, 112);
-    public static readonly Color PrimaryDark = Color.FromArgb(11, 42, 76);
-    public static readonly Color Accent = Color.FromArgb(0, 145, 145);
-    public static readonly Color Background = Color.FromArgb(243, 246, 250);
-    public static readonly Color Card = Color.White;
-    public static readonly Color Text = Color.FromArgb(31, 41, 55);
-    public static readonly Color Muted = Color.FromArgb(107, 114, 128);
-    public static readonly Color Border = Color.FromArgb(219, 226, 234);
-    public static readonly Color Success = Color.FromArgb(22, 128, 72);
-    public static readonly Color Danger = Color.FromArgb(190, 45, 45);
-    public static readonly Color Warning = Color.FromArgb(205, 115, 15);
-    public static readonly Color SurfaceTint = Color.FromArgb(244, 249, 253);
-    public static readonly Color PrimarySoft = Color.FromArgb(225, 239, 250);
-    public static readonly Color SuccessSoft = Color.FromArgb(226, 246, 235);
+    public static readonly Color Maroon = Color.FromArgb(0x7A, 0x1E, 0x2B);
+    public static readonly Color MaroonDark = Color.FromArgb(0x5B, 0x16, 0x20);
+    public static readonly Color MaroonSoft = Color.FromArgb(0xF7, 0xEA, 0xEC);
+    public static readonly Color DashboardBackground = Color.FromArgb(0xF8, 0xF7, 0xF5);
+    public static readonly Color Slate = Color.FromArgb(0x11, 0x18, 0x27);
+    public static readonly Color SlateElevated = Color.FromArgb(0x1F, 0x2A, 0x3D);
+    public static readonly Color NavInactive = Color.FromArgb(0xCB, 0xD5, 0xE1);
+    public static readonly Color GreyBar = Color.FromArgb(0xCB, 0xD5, 0xE1);
+    public static readonly Color Shadow = Color.FromArgb(18, 15, 23, 42);
 
-    public static readonly Font UiFont = new Font("Segoe UI", 9F);
-    public static readonly Font SmallFont = new Font("Segoe UI", 8F);
-    public static readonly Font HeadingFont = new Font("Segoe UI", 17F, FontStyle.Bold);
-    public static readonly Font NumberFont = new Font("Segoe UI", 22F, FontStyle.Bold);
-    public static readonly Font TouchFont = new Font("Segoe UI", 11F, FontStyle.Bold);
-    public static readonly Font TotalFont = new Font("Segoe UI", 27F, FontStyle.Bold);
-    public static readonly Font MonoFont = new Font("Consolas", 10F);
+    public static readonly Color Primary = Maroon;
+    public static readonly Color PrimaryDark = MaroonDark;
+    public static readonly Color Accent = Maroon;
+    public static readonly Color AccentDark = MaroonDark;
+    public static readonly Color AccentSoft = MaroonSoft;
+    public static readonly Color Background = DashboardBackground;
+    public static readonly Color Card = Color.White;
+    public static readonly Color Paper = Color.White;
+    public static readonly Color PaperAlt = Color.FromArgb(0xF8, 0xFA, 0xFC);
+    public static readonly Color Text = Color.FromArgb(0x11, 0x18, 0x27);
+    public static readonly Color Ink = Color.FromArgb(0x11, 0x18, 0x27);
+    public static readonly Color Muted = Color.FromArgb(0x64, 0x74, 0x8B);
+    public static readonly Color Border = Color.FromArgb(0xE2, 0xE8, 0xF0);
+    public static readonly Color Line = Color.FromArgb(0xE2, 0xE8, 0xF0);
+    public static readonly Color Success = Color.FromArgb(0x16, 0x7A, 0x54);
+    public static readonly Color Danger = Color.FromArgb(0xDC, 0x26, 0x26);
+    public static readonly Color Warning = Color.FromArgb(0xB4, 0x53, 0x09);
+    public static readonly Color SurfaceTint = Color.FromArgb(0xF8, 0xFA, 0xFC);
+    public static readonly Color PrimarySoft = Color.FromArgb(0xF1, 0xF5, 0xF9);
+    public static readonly Color SuccessSoft = Color.FromArgb(0xEC, 0xFD, 0xF5);
+    public static readonly Color Nav = Slate;
+    public static readonly Color NavElevated = SlateElevated;
+    public static readonly Color NavText = Color.White;
+    public static readonly Color NavMuted = NavInactive;
+
+    private static readonly string SansName = FindSansName();
+
+    public static readonly Font BodyFont = Sans(9.5F);
+    public static readonly Font UiFont = Sans(9F);
+    public static readonly Font SmallFont = Sans(8F);
+    public static readonly Font TinyFont = Sans(7.5F);
+    public static readonly Font SectionFont = Sans(8F, FontStyle.Bold);
+    public static readonly Font DisplayFont = Sans(18F, FontStyle.Bold);
+    public static readonly Font HeadingFont = Sans(14F, FontStyle.Bold);
+    public static readonly Font NumberFont = Sans(18F, FontStyle.Bold);
+    public static readonly Font TouchFont = Sans(10.5F, FontStyle.Bold);
+    public static readonly Font TotalFont = Sans(18F, FontStyle.Bold);
+    public static readonly Font MonoFont = Sans(9.5F);
+    public static readonly Font NavFont = Sans(9.5F);
+    public static readonly Font NavFontBold = Sans(9.5F, FontStyle.Bold);
 
     private static readonly Dictionary<string, (Color Colour, string Glyph)> Icons = new()
     {
-        ["dashboard"]   = (Color.FromArgb(17, 62, 112),   "D"),
-        ["product"]     = (Color.FromArgb(0, 121, 168),   "P"),
-        ["drink"]       = (Color.FromArgb(2, 132, 199),   "B"),
-        ["snack"]       = (Color.FromArgb(194, 120, 3),   "S"),
-        ["grocery"]     = (Color.FromArgb(46, 125, 50),   "G"),
-        ["care"]        = (Color.FromArgb(156, 39, 176),  "C"),
-        ["home"]        = (Color.FromArgb(120, 87, 44),   "H"),
-        ["stationery"]  = (Color.FromArgb(21, 101, 192),  "N"),
-        ["tech"]        = (Color.FromArgb(66, 66, 66),    "T"),
-        ["fresh"]       = (Color.FromArgb(56, 142, 60),   "F"),
-        ["sale"]        = (Color.FromArgb(0, 145, 145),   "$"),
-        ["customer"]    = (Color.FromArgb(67, 88, 153),   "U"),
-        ["report"]      = (Color.FromArgb(81, 45, 168),   "R"),
-        ["restock"]     = (Color.FromArgb(2, 136, 209),   "+"),
-        ["receipt"]     = (Color.FromArgb(0, 137, 123),   "R"),
-        ["add"]         = (Color.FromArgb(22, 128, 72),   "+"),
-        ["edit"]        = (Color.FromArgb(2, 136, 209),   "E"),
-        ["delete"]      = (Color.FromArgb(190, 45, 45),   "X"),
-        ["help"]        = (Color.FromArgb(81, 45, 168),   "?"),
-        ["exit"]        = (Color.FromArgb(120, 120, 120), "O"),
-        ["clock"]       = (Color.FromArgb(17, 62, 112),   "C"),
-        ["search"]      = (Color.FromArgb(100, 116, 139), "?")
+        ["dashboard"]   = (Color.FromArgb(61, 74, 50),    "D"),
+        ["product"]     = (Color.FromArgb(176, 92, 59),   "P"),
+        ["drink"]       = (Color.FromArgb(84, 110, 122),  "B"),
+        ["snack"]       = (Color.FromArgb(178, 123, 44),  "S"),
+        ["grocery"]     = (Color.FromArgb(95, 122, 74),   "G"),
+        ["care"]        = (Color.FromArgb(126, 86, 104),  "C"),
+        ["home"]        = (Color.FromArgb(120, 92, 62),   "H"),
+        ["stationery"]  = (Color.FromArgb(64, 86, 104),   "N"),
+        ["tech"]        = (Color.FromArgb(72, 70, 66),    "T"),
+        ["fresh"]       = (Color.FromArgb(88, 126, 80),   "F"),
+        ["sale"]        = (Color.FromArgb(176, 92, 59),   "$"),
+        ["customer"]    = (Color.FromArgb(92, 86, 120),   "U"),
+        ["report"]      = (Color.FromArgb(108, 79, 102),  "R"),
+        ["restock"]     = (Color.FromArgb(84, 110, 122),  "+"),
+        ["receipt"]     = (Color.FromArgb(78, 112, 102),  "R"),
+        ["add"]         = (Color.FromArgb(95, 122, 74),   "+"),
+        ["edit"]        = (Color.FromArgb(84, 110, 122),  "E"),
+        ["delete"]      = (Color.FromArgb(163, 61, 46),   "X"),
+        ["help"]        = (Color.FromArgb(108, 79, 102),  "?"),
+        ["exit"]        = (Color.FromArgb(120, 112, 100), "O"),
+        ["clock"]       = (Color.FromArgb(61, 74, 50),    "C"),
+        ["search"]      = (Color.FromArgb(123, 112, 96),  "?")
     };
 
     public static Image Icon(string key, int size = 32)
@@ -68,11 +96,11 @@ public static class Theme
             graphics.Clear(Color.Transparent);
 
             using GraphicsPath path = RoundedRectangle(
-                new Rectangle(1, 1, size - 2, size - 2), Math.Max(2, size / 5));
+                new Rectangle(1, 1, size - 2, size - 2), Math.Max(3, size / 4));
             using SolidBrush brush = new SolidBrush(entry.Colour);
             graphics.FillPath(brush, path);
 
-            using Font font = new Font("Segoe UI Semibold", size * 0.52F, FontStyle.Bold);
+            using Font font = Sans(size * 0.48F, FontStyle.Bold);
             using StringFormat format = new StringFormat
             {
                 Alignment = StringAlignment.Center,
@@ -84,9 +112,81 @@ public static class Theme
         return bitmap;
     }
 
+    public static Image NavIcon(string key, int size = 18, Color? colour = null)
+    {
+        Color tint = colour ?? NavText;
+        Bitmap bitmap = new Bitmap(size, size);
+        using Graphics graphics = Graphics.FromImage(bitmap);
+        graphics.SmoothingMode = SmoothingMode.AntiAlias;
+        graphics.Clear(Color.Transparent);
+
+        using Pen pen = new Pen(tint, 1.7F)
+        {
+            StartCap = LineCap.Round,
+            EndCap = LineCap.Round,
+            LineJoin = LineJoin.Round
+        };
+        using SolidBrush brush = new SolidBrush(tint);
+        float s = size;
+        float p = 2.5F;
+
+        switch (key)
+        {
+            case "dashboard":
+                graphics.DrawRectangle(pen, p, p, s * 0.34F, s * 0.34F);
+                graphics.DrawRectangle(pen, s * 0.56F, p, s * 0.34F, s * 0.34F);
+                graphics.DrawRectangle(pen, p, s * 0.56F, s * 0.34F, s * 0.34F);
+                graphics.DrawRectangle(pen, s * 0.56F, s * 0.56F, s * 0.34F, s * 0.34F);
+                break;
+            case "sale":
+                graphics.DrawRectangle(pen, s * 0.15F, s * 0.32F, s * 0.70F, s * 0.56F);
+                graphics.DrawArc(pen, s * 0.32F, s * 0.08F, s * 0.36F, s * 0.40F, 180, 180);
+                break;
+            case "product":
+                graphics.DrawRectangle(pen, s * 0.14F, s * 0.24F, s * 0.72F, s * 0.60F);
+                graphics.DrawLine(pen, s * 0.14F, s * 0.40F, s * 0.86F, s * 0.40F);
+                graphics.DrawLine(pen, s * 0.38F, s * 0.24F, s * 0.38F, s * 0.40F);
+                graphics.DrawLine(pen, s * 0.62F, s * 0.24F, s * 0.62F, s * 0.40F);
+                break;
+            case "customer":
+                graphics.DrawEllipse(pen, s * 0.32F, s * 0.10F, s * 0.36F, s * 0.36F);
+                graphics.DrawArc(pen, s * 0.14F, s * 0.50F, s * 0.72F, s * 0.54F, 180, 180);
+                break;
+            case "receipt":
+                graphics.DrawRectangle(pen, s * 0.20F, s * 0.10F, s * 0.60F, s * 0.80F);
+                graphics.DrawLine(pen, s * 0.32F, s * 0.34F, s * 0.68F, s * 0.34F);
+                graphics.DrawLine(pen, s * 0.32F, s * 0.50F, s * 0.68F, s * 0.50F);
+                graphics.DrawLine(pen, s * 0.32F, s * 0.66F, s * 0.56F, s * 0.66F);
+                break;
+            case "report":
+                graphics.DrawLine(pen, s * 0.16F, s * 0.84F, s * 0.84F, s * 0.84F);
+                graphics.DrawLine(pen, s * 0.28F, s * 0.70F, s * 0.28F, s * 0.42F);
+                graphics.DrawLine(pen, s * 0.50F, s * 0.70F, s * 0.50F, s * 0.22F);
+                graphics.DrawLine(pen, s * 0.72F, s * 0.70F, s * 0.72F, s * 0.32F);
+                break;
+            case "restock":
+                graphics.DrawRectangle(pen, s * 0.14F, s * 0.24F, s * 0.58F, s * 0.60F);
+                graphics.DrawLine(pen, s * 0.72F, s * 0.62F, s * 0.72F, s * 0.92F);
+                graphics.DrawLine(pen, s * 0.58F, s * 0.77F, s * 0.86F, s * 0.77F);
+                break;
+            case "help":
+                graphics.DrawEllipse(pen, s * 0.14F, s * 0.10F, s * 0.72F, s * 0.72F);
+                using (Font font = Sans(s * 0.44F, FontStyle.Bold))
+                using (StringFormat format = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
+                    graphics.DrawString("?", font, brush, new RectangleF(0, 0, s, s * 0.92F), format);
+                break;
+            default:
+                using (Font font = Sans(s * 0.52F, FontStyle.Bold))
+                using (StringFormat format = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
+                    graphics.DrawString(key.Substring(0, 1).ToUpperInvariant(), font, brush, new RectangleF(0, 0, s, s), format);
+                break;
+        }
+        return bitmap;
+    }
+
     public static ImageList CreateImageList(bool large = false)
     {
-        int size = large ? 32 : 16;
+        int size = large ? 32 : 18;
         ImageList images = new ImageList
         {
             ImageSize = new Size(size, size),
@@ -102,7 +202,18 @@ public static class Theme
         {
             Text = text,
             Font = HeadingFont,
-            ForeColor = Primary,
+            ForeColor = Ink,
+            AutoSize = true
+        };
+    }
+
+    public static Label PageTitle(string text)
+    {
+        return new Label
+        {
+            Text = text,
+            Font = DisplayFont,
+            ForeColor = Ink,
             AutoSize = true
         };
     }
@@ -112,7 +223,18 @@ public static class Theme
         return new Label
         {
             Text = text,
-            Font = SmallFont,
+            Font = BodyFont,
+            ForeColor = Muted,
+            AutoSize = true
+        };
+    }
+
+    public static Label SectionLabel(string text)
+    {
+        return new Label
+        {
+            Text = text.ToUpperInvariant(),
+            Font = SectionFont,
             ForeColor = Muted,
             AutoSize = true
         };
@@ -127,15 +249,31 @@ public static class Theme
             TextImageRelation = TextImageRelation.ImageBeforeText,
             ImageAlign = ContentAlignment.MiddleLeft,
             FlatStyle = FlatStyle.Flat,
-            BackColor = prominent ? Primary : Color.White,
-            ForeColor = prominent ? Color.White : Text,
-            Font = UiFont,
-            Padding = new Padding(8, 4, 8, 4),
+            BackColor = prominent ? Accent : Paper,
+            ForeColor = prominent ? Color.White : Ink,
+            Font = BodyFont,
+            Padding = new Padding(10, 5, 10, 5),
             AutoSize = true,
-            MinimumSize = new Size(104, 34),
+            MinimumSize = new Size(104, 36),
             Cursor = Cursors.Hand,
-            FlatAppearance = { BorderColor = prominent ? Primary : Border, BorderSize = 1 }
+            FlatAppearance =
+            {
+                BorderColor = prominent ? Accent : Border,
+                BorderSize = 1,
+                MouseOverBackColor = prominent ? AccentDark : SurfaceTint,
+                MouseDownBackColor = prominent ? AccentDark : PrimarySoft
+            }
         };
+    }
+
+    public static Button QuietButton(string text, string iconKey)
+    {
+        Button button = ActionButton(text, iconKey);
+        button.BackColor = Color.Transparent;
+        button.FlatAppearance.BorderSize = 0;
+        button.FlatAppearance.MouseOverBackColor = SurfaceTint;
+        button.MinimumSize = new Size(84, 32);
+        return button;
     }
 
     public static Button ChipButton(string text, bool selected)
@@ -143,13 +281,18 @@ public static class Theme
         return new Button
         {
             Text = text,
-            Font = new Font("Segoe UI", 9F, FontStyle.Bold),
-            BackColor = selected ? Primary : Color.White,
-            ForeColor = selected ? Color.White : Text,
+            Font = SmallFont,
+            BackColor = selected ? Accent : Paper,
+            ForeColor = selected ? Color.White : Ink,
             FlatStyle = FlatStyle.Flat,
-            FlatAppearance = { BorderColor = selected ? Primary : Border, BorderSize = 1 },
-            Padding = new Padding(10, 5, 10, 5),
-            MinimumSize = new Size(84, 30),
+            FlatAppearance =
+            {
+                BorderColor = selected ? Accent : Border,
+                BorderSize = 1,
+                MouseOverBackColor = selected ? AccentDark : AccentSoft
+            },
+            Padding = new Padding(10, 2, 10, 2),
+            MinimumSize = new Size(72, 25),
             AutoSize = true,
             Cursor = Cursors.Hand
         };
@@ -160,13 +303,18 @@ public static class Theme
         return new Button
         {
             Text = title + "\n" + price,
-            Font = new Font("Segoe UI", 9F, FontStyle.Bold),
+            Font = Sans(8.5F, FontStyle.Bold),
             TextAlign = ContentAlignment.MiddleCenter,
-            BackColor = Color.White,
-            ForeColor = Text,
+            BackColor = Paper,
+            ForeColor = Ink,
             FlatStyle = FlatStyle.Flat,
-            FlatAppearance = { BorderColor = Border, BorderSize = 1 },
-            Size = new Size(148, 64),
+            FlatAppearance =
+            {
+                BorderColor = Border,
+                BorderSize = 1,
+                MouseOverBackColor = AccentSoft
+            },
+            Size = new Size(146, 62),
             Margin = new Padding(0, 0, 8, 0),
             Cursor = Cursors.Hand
         };
@@ -177,11 +325,16 @@ public static class Theme
         return new Button
         {
             Text = text,
-            Font = new Font("Segoe UI", 13F, FontStyle.Bold),
+            Font = Sans(12.5F, FontStyle.Bold),
             BackColor = Success,
             ForeColor = Color.White,
             FlatStyle = FlatStyle.Flat,
-            FlatAppearance = { BorderSize = 0 },
+            FlatAppearance =
+            {
+                BorderSize = 0,
+                MouseOverBackColor = Color.FromArgb(82, 106, 63),
+                MouseDownBackColor = Color.FromArgb(70, 92, 54)
+            },
             Image = Icon("sale", 20),
             TextImageRelation = TextImageRelation.ImageBeforeText,
             Padding = new Padding(14, 8, 14, 8),
@@ -193,17 +346,37 @@ public static class Theme
 
     public static Panel CardPanel()
     {
-        return new Panel
+        Panel panel = new Panel
         {
-            BackColor = Card,
-            Padding = new Padding(16),
-            Margin = new Padding(0, 0, 14, 14)
+            BackColor = Paper,
+            Padding = new Padding(18),
+            Margin = new Padding(0)
+        };
+        panel.Paint += (sender, e) =>
+        {
+            using (SolidBrush shadow = new SolidBrush(Shadow))
+                e.Graphics.FillRectangle(shadow, 1, 2, panel.Width - 1, panel.Height - 1);
+            using Pen pen = new Pen(Border);
+            e.Graphics.DrawRectangle(pen, 0, 0, panel.Width - 1, panel.Height - 1);
+        };
+        return panel;
+    }
+
+    public static TextBox SearchBox(string placeholder = "")
+    {
+        return new TextBox
+        {
+            Font = Sans(10F),
+            BorderStyle = BorderStyle.FixedSingle,
+            BackColor = Paper,
+            ForeColor = Ink,
+            PlaceholderText = placeholder
         };
     }
 
     public static void StyleGrid(DataGridView grid)
     {
-        grid.BackgroundColor = Color.White;
+        grid.BackgroundColor = Paper;
         grid.BorderStyle = BorderStyle.None;
         grid.CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal;
         grid.GridColor = Border;
@@ -212,17 +385,18 @@ public static class Theme
         grid.AllowUserToDeleteRows = false;
         grid.ReadOnly = true;
         grid.AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.AllCells;
-        grid.Font = UiFont;
+        grid.Font = BodyFont;
         grid.EnableHeadersVisualStyles = false;
         grid.ColumnHeadersDefaultCellStyle.BackColor = Primary;
-        grid.ColumnHeadersDefaultCellStyle.ForeColor = Color.White;
-        grid.ColumnHeadersDefaultCellStyle.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
-        grid.ColumnHeadersDefaultCellStyle.Padding = new Padding(6, 4, 6, 4);
-        grid.ColumnHeadersHeight = 34;
-        grid.AlternatingRowsDefaultCellStyle.BackColor = Color.FromArgb(246, 249, 252);
-        grid.DefaultCellStyle.Padding = new Padding(4, 3, 4, 3);
-        grid.DefaultCellStyle.SelectionBackColor = Color.FromArgb(220, 236, 247);
-        grid.DefaultCellStyle.SelectionForeColor = Text;
+        grid.ColumnHeadersDefaultCellStyle.ForeColor = Paper;
+        grid.ColumnHeadersDefaultCellStyle.Font = SectionFont;
+        grid.ColumnHeadersDefaultCellStyle.Padding = new Padding(7, 6, 7, 6);
+        grid.ColumnHeadersHeight = 38;
+        grid.RowTemplate.Height = 32;
+        grid.AlternatingRowsDefaultCellStyle.BackColor = PaperAlt;
+        grid.DefaultCellStyle.Padding = new Padding(6, 4, 6, 4);
+        grid.DefaultCellStyle.SelectionBackColor = AccentSoft;
+        grid.DefaultCellStyle.SelectionForeColor = Ink;
     }
 
     public static TreeView CreateTree()
@@ -230,12 +404,14 @@ public static class Theme
         return new TreeView
         {
             ImageList = CreateImageList(false),
-            Font = UiFont,
+            Font = BodyFont,
             HideSelection = false,
-            BackColor = Color.White,
+            BackColor = Paper,
             BorderStyle = BorderStyle.None,
             LineColor = Border,
-            ShowLines = true
+            ShowLines = false,
+            ItemHeight = 28,
+            Indent = 18
         };
     }
 
@@ -250,11 +426,37 @@ public static class Theme
             SmallImageList = CreateImageList(false),
             LargeImageList = CreateImageList(true),
             BorderStyle = BorderStyle.None,
-            Font = UiFont
+            Font = BodyFont,
+            BackColor = Paper,
+            ForeColor = Ink
         };
     }
 
     public static string Money(decimal value) => "KSh " + value.ToString("N2");
+
+    public static string Money0(decimal value) => "KSh " + value.ToString("N0");
+
+    public static bool DarkMode { get; private set; }
+
+    public static void ApplyDarkMode(bool enable)
+    {
+        DarkMode = enable;
+    }
+
+    private static string FindSansName()
+    {
+        foreach (FontFamily family in FontFamily.Families)
+        {
+            if (string.Equals(family.Name, "Inter", StringComparison.OrdinalIgnoreCase))
+                return family.Name;
+        }
+        return "Segoe UI";
+    }
+
+    public static Font Sans(float size, FontStyle style = FontStyle.Regular)
+    {
+        return new Font(SansName, size, style);
+    }
 
     private static GraphicsPath RoundedRectangle(Rectangle rectangle, int radius)
     {

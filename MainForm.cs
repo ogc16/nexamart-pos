@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
@@ -14,11 +15,38 @@ public sealed class MainForm : Form
     [DllImport("user32.dll")]
     private static extern bool SetForegroundWindow(IntPtr handle);
 
-    private readonly MenuStrip _menu = new MenuStrip();
-    private readonly ToolStrip _toolbar = new ToolStrip();
-    private readonly StatusStrip _statusBar = new StatusStrip();
-    private readonly ToolStripStatusLabel _statusText = new ToolStripStatusLabel();
-    private readonly ToolStripStatusLabel _clock = new ToolStripStatusLabel();
+    public static MainForm Current { get; private set; }
+
+    private readonly Panel _contentHost = new Panel();
+    private readonly Label _pageTitle = new Label();
+    private readonly Label _pageSubtitle = new Label();
+    private readonly Label _statusText = new Label();
+    private readonly Label _clock = new Label();
+    private readonly Label _topDate = new Label();
+    private readonly Dictionary<Type, Form> _openForms = new Dictionary<Type, Form>();
+    private readonly Dictionary<string, Button> _navButtons = new Dictionary<string, Button>();
+    private readonly Dictionary<string, string> _navIconKeys = new Dictionary<string, string>();
+    private readonly Dictionary<Type, string> _navKeys = new Dictionary<Type, string>
+    {
+        [typeof(DashboardForm)] = "dashboard",
+        [typeof(POSForm)] = "pos",
+        [typeof(ProductsForm)] = "products",
+        [typeof(CustomersForm)] = "customers",
+        [typeof(TransactionsForm)] = "sales",
+        [typeof(ReportsForm)] = "reports",
+        [typeof(RestockForm)] = "restock"
+    };
+    private readonly Dictionary<Type, string> _subtitles = new Dictionary<Type, string>
+    {
+        [typeof(DashboardForm)] = "Today at a glance",
+        [typeof(POSForm)] = "Scan, choose, and complete a sale without leaving the counter",
+        [typeof(ProductsForm)] = "Catalogue, categories, pricing, and stock levels",
+        [typeof(CustomersForm)] = "Customer records and their purchase history",
+        [typeof(TransactionsForm)] = "Search past sales, inspect lines, and reopen receipts",
+        [typeof(ReportsForm)] = "Operational reports built from the live database",
+        [typeof(RestockForm)] = "Receive a supplier delivery and keep the stock trail clean"
+    };
+
     private readonly Timer _clockTimer = new Timer();
     private readonly string _captureDirectory;
     private readonly string[] _captureSteps =
@@ -30,21 +58,23 @@ public sealed class MainForm : Form
     private Timer _captureTimer;
     private int _captureStep;
 
+    private bool _collapsed = false;
+    private ComboBox _userCombo;
+    private TableLayoutPanel _root;
     public MainForm(string captureDirectory = null)
     {
+        Current = this;
         _captureDirectory = captureDirectory;
 
-        Text = "NexaMart POS  |  Retail Transaction System";
-        IsMdiContainer = true;
+        Text = "NexaMart POS";
         WindowState = FormWindowState.Maximized;
         MinimumSize = new Size(1024, 680);
-        Font = Theme.UiFont;
+        Font = Theme.BodyFont;
         BackColor = Theme.Background;
         ShowIcon = false;
+        DoubleBuffered = true;
 
-        BuildMenu();
-        BuildToolbar();
-        BuildStatusBar();
+        BuildShell();
 
         if (_captureDirectory != null)
         {
@@ -60,129 +90,643 @@ public sealed class MainForm : Form
 
     public Form OpenChild(Form child)
     {
-        Form existing = MdiChildren.FirstOrDefault(form => form.GetType() == child.GetType());
+        Type type = child.GetType();
+        _openForms.TryGetValue(type, out Form existing);
+
+        if (existing != null && child is RestockForm)
+        {
+            _contentHost.Controls.Remove(existing);
+            existing.Dispose();
+            _openForms.Remove(type);
+            existing = null;
+        }
+
         if (existing != null)
         {
-            if (existing.WindowState == FormWindowState.Minimized)
-                existing.WindowState = FormWindowState.Maximized;
-            existing.Activate();
             child.Dispose();
-            _statusText.Text = "Active: " + existing.Text;
+            ShowForm(existing);
             return existing;
         }
 
-        child.MdiParent = this;
-        child.WindowState = FormWindowState.Maximized;
-        child.Show();
-        child.Activate();
-        _statusText.Text = "Opened: " + child.Text;
+        child.TopLevel = false;
+        child.FormBorderStyle = FormBorderStyle.None;
+        child.Dock = DockStyle.Fill;
+        child.BackColor = Theme.Background;
+        _openForms[type] = child;
+        _contentHost.Controls.Add(child);
+        ShowForm(child);
         return child;
     }
 
-    private void BuildMenu()
+    private void ShowForm(Form form)
     {
-        _menu.BackColor = Color.White;
-        _menu.Padding = new Padding(10, 3, 0, 3);
-        _menu.Font = Theme.UiFont;
+        foreach (Form open in _openForms.Values)
+        {
+            if (open != form) open.Hide();
+        }
 
-        ToolStripMenuItem file = new ToolStripMenuItem("&File");
-        file.DropDownItems.Add(MenuItem("Dashboard", "dashboard", (s, e) => OpenChild<DashboardForm>()));
-        file.DropDownItems.Add(MenuItem("New Sale", "sale", (s, e) => OpenChild<POSForm>(), Keys.Control | Keys.N));
-        file.DropDownItems.Add(new ToolStripSeparator());
-        file.DropDownItems.Add(MenuItem("Exit", "exit", (s, e) => Close(), Keys.Alt | Keys.F4));
+        form.Show();
+        form.BringToFront();
+        form.Activate();
+        _pageTitle.Text = form.Text;
+        _pageSubtitle.Text = _subtitles.TryGetValue(form.GetType(), out string subtitle)
+            ? subtitle
+            : "NexaMart retail workspace";
+        _statusText.Text = "Opened: " + form.Text;
 
-        ToolStripMenuItem inventory = new ToolStripMenuItem("&Inventory");
-        inventory.DropDownItems.Add(MenuItem("Products & Stock", "product", (s, e) => OpenChild<ProductsForm>(), Keys.Control | Keys.P));
-        inventory.DropDownItems.Add(MenuItem("Receive Stock", "restock", (s, e) => OpenChild<RestockForm>(), Keys.Control | Keys.R));
-
-        ToolStripMenuItem sales = new ToolStripMenuItem("&Sales");
-        sales.DropDownItems.Add(MenuItem("Point of Sale", "sale", (s, e) => OpenChild<POSForm>(), Keys.Control | Keys.N));
-        sales.DropDownItems.Add(MenuItem("Sales History", "receipt", (s, e) => OpenChild<TransactionsForm>(), Keys.Control | Keys.H));
-        sales.DropDownItems.Add(MenuItem("Customers", "customer", (s, e) => OpenChild<CustomersForm>(), Keys.Control | Keys.U));
-
-        ToolStripMenuItem reports = new ToolStripMenuItem("&Reports");
-        reports.DropDownItems.Add(MenuItem("Report Center", "report", (s, e) => OpenChild<ReportsForm>(), Keys.Control | Keys.G));
-
-        ToolStripMenuItem help = new ToolStripMenuItem("&Help");
-        help.DropDownItems.Add(MenuItem("User Guide", "help", (s, e) => new HelpForm().ShowDialog(this)));
-
-        _menu.Items.AddRange(new ToolStripItem[] { file, inventory, sales, reports, help });
-        Controls.Add(_menu);
+        if (_navKeys.TryGetValue(form.GetType(), out string key))
+            SetActiveNav(key);
     }
 
-    private static ToolStripMenuItem MenuItem(string text, string iconKey, EventHandler handler, Keys shortcut = Keys.None)
+    private void BuildShell()
     {
-        ToolStripMenuItem item = new ToolStripMenuItem(text, Theme.Icon(iconKey, 16))
+        TableLayoutPanel root = new TableLayoutPanel
         {
-            ShowShortcutKeys = shortcut != Keys.None,
-            ShortcutKeys = shortcut
+            Dock = DockStyle.Fill,
+            ColumnCount = 2,
+            RowCount = 1,
+            BackColor = Theme.Background,
+            Margin = Padding.Empty,
+            Padding = Padding.Empty
         };
-        item.Click += handler;
-        return item;
-    }
+        _root = root;
+        root.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 224));
+        root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
 
-    private void BuildToolbar()
-    {
-        _toolbar.BackColor = Color.White;
-        _toolbar.GripStyle = ToolStripGripStyle.Hidden;
-        _toolbar.ImageScalingSize = new Size(32, 32);
-        _toolbar.Padding = new Padding(14, 5, 0, 5);
-        _toolbar.AutoSize = false;
-        _toolbar.Height = 62;
+        Panel sidebar = BuildSidebar();
+        root.Controls.Add(sidebar, 0, 0);
 
-        _toolbar.Items.Add(ToolButton("Dashboard", "dashboard", (s, e) => OpenChild<DashboardForm>()));
-        _toolbar.Items.Add(ToolButton("New Sale", "sale", (s, e) => OpenChild<POSForm>()));
-        _toolbar.Items.Add(ToolButton("Products", "product", (s, e) => OpenChild<ProductsForm>()));
-        _toolbar.Items.Add(ToolButton("Customers", "customer", (s, e) => OpenChild<CustomersForm>()));
-        _toolbar.Items.Add(ToolButton("Sales History", "receipt", (s, e) => OpenChild<TransactionsForm>()));
-        _toolbar.Items.Add(ToolButton("Reports", "report", (s, e) => OpenChild<ReportsForm>()));
-        _toolbar.Items.Add(ToolButton("Receive Stock", "restock", (s, e) => OpenChild<RestockForm>()));
-        _toolbar.Items.Add(new ToolStripSeparator { Margin = new Padding(8, 0, 8, 0) });
-        _toolbar.Items.Add(ToolButton("Exit", "exit", (s, e) => Close()));
-
-        Controls.Add(_toolbar);
-    }
-
-    private static ToolStripButton ToolButton(string text, string iconKey, EventHandler handler)
-    {
-        ToolStripButton button = new ToolStripButton(text, Theme.Icon(iconKey, 32))
+        TableLayoutPanel workspace = new TableLayoutPanel
         {
-            DisplayStyle = ToolStripItemDisplayStyle.ImageAndText,
-            TextImageRelation = TextImageRelation.ImageAboveText,
-            ImageScaling = ToolStripItemImageScaling.None,
+            Dock = DockStyle.Fill,
+            ColumnCount = 1,
+            RowCount = 3,
+            BackColor = Theme.Background,
+            Margin = Padding.Empty,
+            Padding = Padding.Empty
+        };
+        workspace.RowStyles.Add(new RowStyle(SizeType.Absolute, 104));
+        workspace.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        workspace.RowStyles.Add(new RowStyle(SizeType.Absolute, 30));
+
+        workspace.Controls.Add(BuildAppBar(), 0, 0);
+        _contentHost.Dock = DockStyle.Fill;
+        _contentHost.BackColor = Theme.Background;
+        _contentHost.Padding = new Padding(20, 18, 20, 18);
+        workspace.Controls.Add(_contentHost, 0, 1);
+
+        workspace.Controls.Add(BuildStatusBar(), 0, 2);
+
+        root.Controls.Add(workspace, 1, 0);
+        Controls.Add(root);
+
+        _clockTimer.Interval = 1000;
+        _clockTimer.Tick += (s, e) => UpdateClock();
+        _clockTimer.Start();
+        UpdateClock();
+
+        OpenChild<DashboardForm>();
+    }
+
+    private Panel BuildAppBar()
+    {
+        Panel bar = new Panel
+        {
+            Dock = DockStyle.Fill,
+            BackColor = Theme.Paper,
+            Padding = new Padding(24, 10, 24, 6),
+            Margin = Padding.Empty
+        };
+        bar.Paint += (sender, e) =>
+        {
+            using Pen pen = new Pen(Theme.Border);
+            e.Graphics.DrawLine(pen, 0, bar.Height - 1, bar.Width, bar.Height - 1);
+        };
+
+        TableLayoutPanel layout = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 3,
+            RowCount = 1,
+            BackColor = Theme.Paper,
+            Margin = Padding.Empty,
+            Padding = Padding.Empty
+        };
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 210));
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+
+        FlowLayoutPanel brand = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            FlowDirection = FlowDirection.LeftToRight,
+            WrapContents = false,
+            BackColor = Theme.Paper,
+            Margin = Padding.Empty,
+            Padding = Padding.Empty
+        };
+        Button menuBtn = new Button
+        {
+            Text = "☰",
+            Font = Theme.UiFont,
+            ForeColor = Theme.Ink,
+            FlatStyle = FlatStyle.Flat,
+            BackColor = Color.Transparent,
+            Size = new Size(36, 36),
+            Margin = new Padding(0, 6, 8, 0)
+        };
+        menuBtn.FlatAppearance.BorderSize = 0;
+        menuBtn.Click += (s, e) => ToggleSidebar();
+        Label brandLabel = new Label
+        {
+            Text = "NexaMart POS",
+            Font = Theme.SectionFont,
+            ForeColor = Theme.Maroon,
+            AutoSize = true,
+            Margin = new Padding(0, 13, 0, 0)
+        };
+        brand.Controls.Add(menuBtn);
+        brand.Controls.Add(brandLabel);
+
+        TableLayoutPanel titleStack = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 1,
+            RowCount = 2,
+            BackColor = Theme.Paper,
+            Margin = Padding.Empty,
+            Padding = new Padding(10, 0, 10, 0)
+        };
+        titleStack.RowStyles.Add(new RowStyle(SizeType.Absolute, 46));
+        titleStack.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        _pageTitle.Font = Theme.Sans(18F, FontStyle.Bold);
+        _pageTitle.AutoEllipsis = true;
+        _pageTitle.ForeColor = Theme.Ink;
+        _pageTitle.AutoSize = false;
+        _pageTitle.Dock = DockStyle.Fill;
+        _pageTitle.TextAlign = ContentAlignment.MiddleLeft;
+        _pageTitle.Margin = Padding.Empty;
+        _pageSubtitle.Font = Theme.SmallFont;
+        _pageSubtitle.ForeColor = Theme.Muted;
+        _pageSubtitle.AutoEllipsis = true;
+        _pageSubtitle.AutoSize = false;
+        _pageSubtitle.Dock = DockStyle.Fill;
+        _pageSubtitle.TextAlign = ContentAlignment.MiddleLeft;
+        _pageSubtitle.Margin = Padding.Empty;
+        titleStack.Controls.Add(_pageTitle, 0, 0);
+        titleStack.Controls.Add(_pageSubtitle, 0, 1);
+
+        FlowLayoutPanel actions = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Right,
+            Width = 450,
+            FlowDirection = FlowDirection.RightToLeft,
+            WrapContents = false,
+            AutoSize = false,
+            BackColor = Theme.Paper,
+            Margin = Padding.Empty,
+            Padding = Padding.Empty
+        };
+        Button newSale = Theme.ActionButton("+ New Sale", "add", true);
+        newSale.Image = null;
+        newSale.BackColor = Theme.Maroon;
+        newSale.FlatAppearance.BorderColor = Theme.MaroonDark;
+        newSale.FlatAppearance.MouseOverBackColor = Theme.MaroonDark;
+        newSale.FlatAppearance.MouseDownBackColor = Theme.MaroonDark;
+        newSale.Font = Theme.TouchFont;
+        newSale.AutoSize = false;
+        newSale.Size = new Size(174, 48);
+        newSale.Margin = new Padding(8, 6, 0, 0);
+        newSale.Click += (s, e) => OpenChild<POSForm>();
+
+        _userCombo = new ComboBox
+        {
+            Width = 112,
+            DropDownStyle = ComboBoxStyle.DropDownList,
             Font = Theme.SmallFont,
-            ForeColor = Theme.Text,
-            Padding = new Padding(7, 2, 7, 2),
+            ForeColor = Theme.Ink,
+            BackColor = Theme.Paper,
+            Items = { "Admin", "User1", "User2" },
+            SelectedIndex = 0,
+            Margin = new Padding(8, 9, 0, 0)
+        };
+        _userCombo.SelectedIndexChanged += UserCombo_SelectedIndexChanged;
+
+        actions.Controls.Add(newSale);
+        actions.Controls.Add(_userCombo);
+
+        layout.Controls.Add(brand, 0, 0);
+        layout.Controls.Add(titleStack, 1, 0);
+        layout.Controls.Add(actions, 2, 0);
+        bar.Controls.Add(layout);
+        return bar;
+    }
+
+
+    private void ToggleSidebar()
+    {
+        _collapsed = !_collapsed;
+        if (_root != null)
+        {
+            _root.ColumnStyles[0] = new ColumnStyle(SizeType.Absolute, _collapsed ? 60 : 260);
+            _root.PerformLayout();
+        }
+    }
+
+    private void UserCombo_SelectedIndexChanged(object sender, EventArgs e)
+    {
+        int sel = _userCombo.SelectedIndex;
+        if (_navButtons.TryGetValue("reports", out Button reportsButton))
+            reportsButton.Visible = sel == 0;
+    }    private Panel BuildSidebar()
+    {
+        Panel sidebar = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Nav };
+
+        TableLayoutPanel layout = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 1,
+            RowCount = 3,
+            BackColor = Theme.Nav,
+            Padding = new Padding(14, 16, 14, 12),
+            Margin = Padding.Empty
+        };
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 80));
+        layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 104));
+
+        layout.Controls.Add(BuildBrand(), 0, 0);
+
+        FlowLayoutPanel nav = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            FlowDirection = FlowDirection.TopDown,
+            WrapContents = false,
+            AutoScroll = false,
+            BackColor = Theme.Nav,
+            Margin = Padding.Empty,
+            Padding = Padding.Empty
+        };
+
+        nav.Controls.Add(NavSection("Workspace", 8));
+        nav.Controls.Add(NavItem("dashboard", "Dashboard", "dashboard", (s, e) => OpenChild<DashboardForm>()));
+        nav.Controls.Add(NavItem("pos", "New Sale", "sale", (s, e) => OpenChild<POSForm>()));
+        nav.Controls.Add(NavItem("products", "Products", "product", (s, e) => OpenChild<ProductsForm>()));
+        nav.Controls.Add(NavItem("customers", "Customers", "customer", (s, e) => OpenChild<CustomersForm>()));
+        nav.Controls.Add(NavItem("sales", "Sales History", "receipt", (s, e) => OpenChild<TransactionsForm>()));
+        nav.Controls.Add(NavItem("reports", "Reports", "report", (s, e) => OpenChild<ReportsForm>()));
+
+        nav.Controls.Add(NavSection("Inventory", 18));
+        nav.Controls.Add(NavItem("restock", "Receive Stock", "restock", (s, e) => OpenChild<RestockForm>()));
+
+        nav.Controls.Add(NavSection("Support", 18));
+        nav.Controls.Add(NavItem("help", "User Guide", "help", (s, e) => new HelpForm().ShowDialog(this)));
+        nav.Controls.Add(NavItem("exit", "Exit", "exit", (s, e) => Close()));
+        layout.Controls.Add(nav, 0, 1);
+
+        layout.Controls.Add(BuildSidebarFooter(), 0, 2);
+        sidebar.Controls.Add(layout);
+        return sidebar;
+    }
+
+    private static Panel BuildBrand()
+    {
+        Panel brand = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Nav, Margin = Padding.Empty };
+
+        Panel mark = new Panel { Location = new Point(0, 2), Size = new Size(40, 40), BackColor = Theme.Accent };
+        mark.Paint += (sender, e) =>
+        {
+            using Font font = Theme.Sans(18F, FontStyle.Bold);
+            using StringFormat format = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
+            e.Graphics.DrawString("N", font, Brushes.White, new RectangleF(0, 0, mark.Width, mark.Height), format);
+        };
+
+        Label wordmark = new Label
+        {
+            Text = "NEXAMART",
+            Font = Theme.Sans(12.5F, FontStyle.Bold),
+            ForeColor = Theme.NavText,
+            Location = new Point(50, 2),
+            Size = new Size(146, 26),
+            AutoSize = false,
+            TextAlign = ContentAlignment.MiddleLeft
+        };
+        Label caption = new Label
+        {
+            Text = "RETAIL POS",
+            Font = Theme.Sans(7F, FontStyle.Bold),
+            ForeColor = Theme.NavMuted,
+            Location = new Point(52, 28),
+            Size = new Size(142, 16),
+            AutoSize = false
+        };
+        Label rule = new Label
+        {
+            Text = string.Empty,
+            BackColor = Color.FromArgb(78, 84, 68),
+            Location = new Point(0, 56),
+            Size = new Size(196, 1)
+        };
+
+        brand.Controls.AddRange(new Control[] { mark, wordmark, caption, rule });
+        return brand;
+    }
+
+    private static Label NavSection(string text, int topGap)
+    {
+        return new Label
+        {
+            Text = text.ToUpperInvariant(),
+            Font = Theme.Sans(7.5F, FontStyle.Bold),
+            ForeColor = Theme.NavMuted,
+            Margin = new Padding(4, topGap, 0, 8),
             AutoSize = true
         };
-        button.Click += handler;
+    }
+
+    private Button NavItem(string key, string text, string iconKey, EventHandler handler)
+    {
+        Button button = new Button
+        {
+            Text = "  " + text,
+            Image = Theme.NavIcon(iconKey, 18, Theme.NavInactive),
+            ImageAlign = ContentAlignment.MiddleLeft,
+            TextAlign = ContentAlignment.MiddleLeft,
+            TextImageRelation = TextImageRelation.ImageBeforeText,
+            Font = Theme.NavFont,
+            BackColor = Theme.Nav,
+            ForeColor = Theme.NavInactive,
+            FlatStyle = FlatStyle.Flat,
+            Size = new Size(196, 42),
+            Margin = new Padding(0, 0, 0, 3),
+            Padding = new Padding(10, 0, 8, 0),
+            Cursor = Cursors.Hand,
+            TabStop = true,
+            FlatAppearance =
+            {
+                BorderSize = 0,
+                MouseOverBackColor = Theme.NavElevated,
+                MouseDownBackColor = Theme.NavElevated
+            }
+        };
+        button.Click += (s, e) =>
+        {
+            handler(s, e);
+            if (_navButtons.ContainsKey(key)) SetActiveNav(key);
+        };
+        _navButtons[key] = button;
+        _navIconKeys[key] = iconKey;
         return button;
     }
 
-    private void BuildStatusBar()
+    private void SetActiveNav(string key)
     {
-        _statusBar.SizingGrip = false;
-        _statusBar.BackColor = Color.White;
-        _statusBar.Padding = new Padding(8, 0, 8, 0);
+        foreach (KeyValuePair<string, Button> pair in _navButtons)
+        {
+            bool active = pair.Key == key;
+            pair.Value.BackColor = active ? Theme.Maroon : Theme.Nav;
+            pair.Value.ForeColor = active ? Color.White : Theme.NavInactive;
+            pair.Value.Font = active ? Theme.NavFontBold : Theme.NavFont;
+            pair.Value.Image = Theme.NavIcon(_navIconKeys[pair.Key], 18, active ? Color.White : Theme.NavInactive);
+        }
+    }
+
+    private static Panel BuildSidebarFooter()
+    {
+        Panel footer = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Nav, Margin = Padding.Empty, Padding = new Padding(0, 4, 0, 0) };
+        Panel card = new Panel
+        {
+            Dock = DockStyle.Fill,
+            BackColor = Theme.NavElevated,
+            Padding = new Padding(10, 8, 10, 8),
+            Margin = Padding.Empty
+        };
+        TableLayoutPanel layout = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 1,
+            RowCount = 3,
+            BackColor = Theme.NavElevated,
+            Margin = Padding.Empty,
+            Padding = Padding.Empty
+        };
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 22));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 18));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 18));
+        layout.Controls.Add(new Label
+        {
+            Text = "Admin cashier",
+            Font = Theme.Sans(9F, FontStyle.Bold),
+            ForeColor = Theme.NavText,
+            Dock = DockStyle.Fill,
+            TextAlign = ContentAlignment.MiddleLeft,
+            Margin = Padding.Empty
+        }, 0, 0);
+        layout.Controls.Add(new Label
+        {
+            Text = "Main counter  |  Shift open",
+            Font = Theme.SmallFont,
+            ForeColor = Theme.NavInactive,
+            Dock = DockStyle.Fill,
+            TextAlign = ContentAlignment.MiddleLeft,
+            Margin = Padding.Empty
+        }, 0, 1);
+        layout.Controls.Add(new Label
+        {
+            Text = "Local SQLite  |  nexamart.db",
+            Font = Theme.SmallFont,
+            ForeColor = Theme.NavInactive,
+            Dock = DockStyle.Fill,
+            TextAlign = ContentAlignment.MiddleLeft,
+            AutoEllipsis = true,
+            Margin = Padding.Empty
+        }, 0, 2);
+        card.Controls.Add(layout);
+        footer.Controls.Add(card);
+        return footer;
+    }
+
+    private Panel BuildTopBar()
+    {
+        Panel top = new Panel
+        {
+            Dock = DockStyle.Fill,
+            BackColor = Theme.Paper,
+            Padding = new Padding(24, 10, 24, 10),
+            Margin = Padding.Empty
+        };
+        top.Paint += (sender, e) =>
+        {
+            using Pen pen = new Pen(Theme.Border);
+            e.Graphics.DrawLine(pen, 0, top.Height - 1, top.Width, top.Height - 1);
+        };
+
+        TableLayoutPanel layout = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 2,
+            RowCount = 1,
+            BackColor = Theme.Paper,
+            Margin = Padding.Empty,
+            Padding = Padding.Empty
+        };
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+
+        TableLayoutPanel titleStack = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 1,
+            RowCount = 2,
+            BackColor = Theme.Paper,
+            Margin = Padding.Empty,
+            Padding = Padding.Empty
+        };
+        titleStack.RowStyles.Add(new RowStyle(SizeType.Absolute, 44));
+        titleStack.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+
+        _pageTitle.Text = "Dashboard";
+        _pageTitle.Font = Theme.Sans(21F, FontStyle.Bold);
+        _pageTitle.ForeColor = Theme.Ink;
+        _pageTitle.AutoSize = false;
+        _pageTitle.Dock = DockStyle.Fill;
+        _pageTitle.TextAlign = ContentAlignment.MiddleLeft;
+        _pageTitle.Margin = Padding.Empty;
+
+        _pageSubtitle.Text = "Today at a glance";
+        _pageSubtitle.Font = Theme.BodyFont;
+        _pageSubtitle.ForeColor = Theme.Muted;
+        _pageSubtitle.AutoSize = false;
+        _pageSubtitle.Dock = DockStyle.Fill;
+        _pageSubtitle.TextAlign = ContentAlignment.MiddleLeft;
+        _pageSubtitle.Margin = Padding.Empty;
+
+        titleStack.Controls.Add(_pageTitle, 0, 0);
+        titleStack.Controls.Add(_pageSubtitle, 0, 1);
+
+        _topDate.Font = Theme.SmallFont;
+        _topDate.ForeColor = Theme.Muted;
+        _topDate.Text = DateTime.Now.ToString("ddd, dd MMM yyyy");
+        _topDate.AutoSize = false;
+        _topDate.Width = 156;
+        _topDate.Height = 24;
+        _topDate.TextAlign = ContentAlignment.MiddleRight;
+        _topDate.Margin = new Padding(16, 22, 0, 0);
+
+        Button newSale = Theme.ActionButton("New Sale", "sale", true);
+        newSale.Margin = new Padding(16, 8, 0, 0);
+        newSale.Click += (s, e) => OpenChild<POSForm>();
+
+        FlowLayoutPanel actions = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            FlowDirection = FlowDirection.RightToLeft,
+            WrapContents = false,
+            BackColor = Theme.Paper,
+            Margin = Padding.Empty,
+            Padding = Padding.Empty
+        };
+        actions.Controls.Add(newSale);
+        actions.Controls.Add(_topDate);
+
+        layout.Controls.Add(titleStack, 0, 0);
+        layout.Controls.Add(actions, 1, 0);
+        top.Controls.Add(layout);
+        return top;
+    }
+
+    private Panel BuildStatusBar()
+    {
+        Panel bar = new Panel
+        {
+            Dock = DockStyle.Fill,
+            BackColor = Theme.PaperAlt,
+            Padding = new Padding(22, 0, 22, 0),
+            Margin = Padding.Empty
+        };
+        bar.Paint += (sender, e) =>
+        {
+            using Pen pen = new Pen(Theme.Border);
+            e.Graphics.DrawLine(pen, 0, 0, bar.Width, 0);
+        };
 
         _statusText.Text = "Ready";
-        _statusText.Spring = true;
-        _statusText.ForeColor = Theme.Text;
+        _statusText.Font = Theme.SmallFont;
+        _statusText.ForeColor = Theme.Muted;
+        _statusText.AutoSize = true;
+        _statusText.Location = new Point(22, 7);
 
-        ToolStripStatusLabel databaseLabel = new ToolStripStatusLabel
-        {
-            Text = "Database: SQLite (nexamart.db)",
-            ForeColor = Theme.Muted
-        };
+        _clock.Font = Theme.SectionFont;
         _clock.ForeColor = Theme.Primary;
-        _clock.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
+        _clock.AutoSize = true;
+        _clock.Anchor = AnchorStyles.Top | AnchorStyles.Right;
 
-        _statusBar.Items.AddRange(new ToolStripItem[] { _statusText, databaseLabel, _clock });
-        Controls.Add(_statusBar);
+        Label database = new Label
+        {
+            Text = "Local database  |  SQLite",
+            Font = Theme.SmallFont,
+            ForeColor = Theme.Muted,
+            AutoSize = true,
+            Anchor = AnchorStyles.Top | AnchorStyles.Right
+        };
 
-        _clockTimer.Interval = 1000;
-        _clockTimer.Tick += (s, e) => _clock.Text = DateTime.Now.ToString("ddd, dd MMM yyyy   HH:mm:ss");
-        _clockTimer.Start();
+        _topDate.Font = Theme.SmallFont;
+        _topDate.ForeColor = Theme.Muted;
+        _topDate.Text = DateTime.Now.ToString("ddd, dd MMM yyyy");
+        _topDate.AutoSize = false;
+        _topDate.Width = 160;
+        _topDate.Height = 24;
+        _topDate.TextAlign = ContentAlignment.MiddleRight;
+        _topDate.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+
+        bar.Controls.AddRange(new Control[] { _statusText, _clock, database, _topDate });
+        void PlaceStatusControls()
+        {
+            _clock.Location = new Point(bar.Width - _clock.Width - 22, 7);
+            database.Location = new Point(_clock.Left - database.Width - 18, 7);
+            _topDate.Location = new Point(database.Left - _topDate.Width - 18, 5);
+        }
+        bar.Resize += (s, e) => PlaceStatusControls();
+        bar.HandleCreated += (s, e) => PlaceStatusControls();
+        return bar;
+    }
+
+    private void UpdateClock()
+    {
+        _clock.Text = DateTime.Now.ToString("HH:mm:ss");
+        _topDate.Text = DateTime.Now.ToString("ddd, dd MMM yyyy");
+    }
+
+    protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+    {
+        switch (keyData)
+        {
+            case Keys.Control | Keys.N:
+                OpenChild<POSForm>();
+                return true;
+            case Keys.Control | Keys.P:
+                OpenChild<ProductsForm>();
+                return true;
+            case Keys.Control | Keys.R:
+                OpenChild<RestockForm>();
+                return true;
+            case Keys.Control | Keys.H:
+                OpenChild<TransactionsForm>();
+                return true;
+            case Keys.Control | Keys.U:
+                OpenChild<CustomersForm>();
+                return true;
+            case Keys.Control | Keys.G:
+                OpenChild<ReportsForm>();
+                return true;
+            case Keys.F1:
+                new HelpForm().ShowDialog(this);
+                return true;
+            case Keys.Control | Keys.S:
+                ToggleSidebar();
+                return true;
+        }
+        return base.ProcessCmdKey(ref msg, keyData);
     }
 
     private void SetCaptureMode()
