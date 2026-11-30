@@ -42,7 +42,7 @@ public sealed class POSForm : Form
     private readonly Label _scanFeedback = new Label
     {
         Text = "Scanner ready",
-        Font = new Font("Segoe UI", 9F, FontStyle.Bold),
+        Font = Theme.Sans(9F, FontStyle.Bold),
         ForeColor = Theme.Muted,
         AutoSize = true
     };
@@ -57,7 +57,7 @@ public sealed class POSForm : Form
     private readonly ComboBox _customer = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.UiFont };
     private readonly ComboBox _payment = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.UiFont };
     private readonly NumericUpDown _discount = new NumericUpDown { Minimum = 0, Maximum = 100000, DecimalPlaces = 2, Font = Theme.UiFont };
-    private readonly Label _invoiceLabel = new Label { ForeColor = Color.White, Font = new Font("Segoe UI", 13F, FontStyle.Bold), AutoSize = true };
+    private readonly Label _invoiceLabel = new Label { ForeColor = Color.White, Font = Theme.Sans(13F, FontStyle.Bold), AutoSize = true };
     private readonly Label _subtotalValue = ValueLabel();
     private readonly Label _discountValue = ValueLabel();
     private readonly Label _taxValue = ValueLabel();
@@ -185,7 +185,7 @@ public sealed class POSForm : Form
 
         _products.Dock = DockStyle.Fill;
         _products.BackColor = Color.White;
-        _products.Font = new Font("Segoe UI", 10F);
+        _products.Font = Theme.Sans(10F);
         _products.Columns.Add("Product", 220);
         _products.Columns.Add("Price", 90, HorizontalAlignment.Right);
         _products.Columns.Add("Stock", 60, HorizontalAlignment.Right);
@@ -223,7 +223,7 @@ public sealed class POSForm : Form
         _cartGrid.Dock = DockStyle.Fill;
         Theme.StyleGrid(_cartGrid);
         _cartGrid.ReadOnly = false;
-        _cartGrid.Font = new Font("Segoe UI", 10F);
+        _cartGrid.Font = Theme.Sans(10F);
         _cartGrid.RowTemplate.Height = 36;
         _cartGrid.ColumnHeadersHeight = 36;
         _cartGrid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Product", Width = 190, ReadOnly = true });
@@ -240,7 +240,7 @@ public sealed class POSForm : Form
             FlatStyle = FlatStyle.Flat
         };
         minus.DefaultCellStyle.ForeColor = Theme.Danger;
-        minus.DefaultCellStyle.Font = new Font("Segoe UI", 12F, FontStyle.Bold);
+        minus.DefaultCellStyle.Font = Theme.Sans(12F, FontStyle.Bold);
         DataGridViewButtonColumn plus = new DataGridViewButtonColumn
         {
             HeaderText = "",
@@ -250,7 +250,7 @@ public sealed class POSForm : Form
             FlatStyle = FlatStyle.Flat
         };
         plus.DefaultCellStyle.ForeColor = Theme.Success;
-        plus.DefaultCellStyle.Font = new Font("Segoe UI", 12F, FontStyle.Bold);
+        plus.DefaultCellStyle.Font = Theme.Sans(12F, FontStyle.Bold);
         _cartGrid.Columns.Add(minus);
         _cartGrid.Columns.Add(plus);
 

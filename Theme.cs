@@ -8,44 +8,56 @@ namespace NexaMartPOS;
 
 public static class Theme
 {
-    public static readonly Color Primary = Color.FromArgb(61, 74, 50);
-    public static readonly Color PrimaryDark = Color.FromArgb(43, 51, 36);
-    public static readonly Color Accent = Color.FromArgb(176, 92, 59);
-    public static readonly Color AccentDark = Color.FromArgb(139, 66, 39);
-    public static readonly Color AccentSoft = Color.FromArgb(244, 223, 211);
-    public static readonly Color Background = Color.FromArgb(244, 237, 225);
-    public static readonly Color Card = Color.FromArgb(255, 253, 248);
-    public static readonly Color Paper = Color.FromArgb(255, 253, 248);
-    public static readonly Color PaperAlt = Color.FromArgb(251, 246, 236);
-    public static readonly Color Text = Color.FromArgb(42, 36, 28);
-    public static readonly Color Ink = Color.FromArgb(42, 36, 28);
-    public static readonly Color Muted = Color.FromArgb(123, 112, 96);
-    public static readonly Color Border = Color.FromArgb(228, 216, 197);
-    public static readonly Color Line = Color.FromArgb(228, 216, 197);
-    public static readonly Color Success = Color.FromArgb(95, 122, 74);
-    public static readonly Color Danger = Color.FromArgb(163, 61, 46);
-    public static readonly Color Warning = Color.FromArgb(178, 123, 44);
-    public static readonly Color SurfaceTint = Color.FromArgb(250, 244, 234);
-    public static readonly Color PrimarySoft = Color.FromArgb(233, 236, 226);
-    public static readonly Color SuccessSoft = Color.FromArgb(231, 235, 221);
-    public static readonly Color Nav = Color.FromArgb(46, 52, 40);
-    public static readonly Color NavElevated = Color.FromArgb(58, 65, 50);
-    public static readonly Color NavText = Color.FromArgb(240, 232, 216);
-    public static readonly Color NavMuted = Color.FromArgb(184, 175, 159);
+    public static readonly Color Maroon = Color.FromArgb(0x7A, 0x1E, 0x2B);
+    public static readonly Color MaroonDark = Color.FromArgb(0x5B, 0x16, 0x20);
+    public static readonly Color MaroonSoft = Color.FromArgb(0xF7, 0xEA, 0xEC);
+    public static readonly Color DashboardBackground = Color.FromArgb(0xF8, 0xF7, 0xF5);
+    public static readonly Color Slate = Color.FromArgb(0x11, 0x18, 0x27);
+    public static readonly Color SlateElevated = Color.FromArgb(0x1F, 0x2A, 0x3D);
+    public static readonly Color NavInactive = Color.FromArgb(0xCB, 0xD5, 0xE1);
+    public static readonly Color GreyBar = Color.FromArgb(0xCB, 0xD5, 0xE1);
+    public static readonly Color Shadow = Color.FromArgb(18, 15, 23, 42);
 
-    public static readonly Font BodyFont = new Font("Segoe UI", 9.5F);
-    public static readonly Font UiFont = new Font("Segoe UI", 9F);
-    public static readonly Font SmallFont = new Font("Segoe UI", 8F);
-    public static readonly Font TinyFont = new Font("Segoe UI", 7.5F);
-    public static readonly Font SectionFont = new Font("Segoe UI", 8.5F, FontStyle.Bold);
-    public static readonly Font DisplayFont = new Font("Constantia", 22F, FontStyle.Bold);
-    public static readonly Font HeadingFont = new Font("Constantia", 15F, FontStyle.Bold);
-    public static readonly Font NumberFont = new Font("Constantia", 24F, FontStyle.Bold);
-    public static readonly Font TouchFont = new Font("Segoe UI", 10.5F, FontStyle.Bold);
-    public static readonly Font TotalFont = new Font("Constantia", 24F, FontStyle.Bold);
-    public static readonly Font MonoFont = new Font("Consolas", 9.5F);
-    public static readonly Font NavFont = new Font("Segoe UI", 9.5F);
-    public static readonly Font NavFontBold = new Font("Segoe UI", 9.5F, FontStyle.Bold);
+    public static readonly Color Primary = Maroon;
+    public static readonly Color PrimaryDark = MaroonDark;
+    public static readonly Color Accent = Maroon;
+    public static readonly Color AccentDark = MaroonDark;
+    public static readonly Color AccentSoft = MaroonSoft;
+    public static readonly Color Background = DashboardBackground;
+    public static readonly Color Card = Color.White;
+    public static readonly Color Paper = Color.White;
+    public static readonly Color PaperAlt = Color.FromArgb(0xF8, 0xFA, 0xFC);
+    public static readonly Color Text = Color.FromArgb(0x11, 0x18, 0x27);
+    public static readonly Color Ink = Color.FromArgb(0x11, 0x18, 0x27);
+    public static readonly Color Muted = Color.FromArgb(0x64, 0x74, 0x8B);
+    public static readonly Color Border = Color.FromArgb(0xE2, 0xE8, 0xF0);
+    public static readonly Color Line = Color.FromArgb(0xE2, 0xE8, 0xF0);
+    public static readonly Color Success = Color.FromArgb(0x16, 0x7A, 0x54);
+    public static readonly Color Danger = Color.FromArgb(0xDC, 0x26, 0x26);
+    public static readonly Color Warning = Color.FromArgb(0xB4, 0x53, 0x09);
+    public static readonly Color SurfaceTint = Color.FromArgb(0xF8, 0xFA, 0xFC);
+    public static readonly Color PrimarySoft = Color.FromArgb(0xF1, 0xF5, 0xF9);
+    public static readonly Color SuccessSoft = Color.FromArgb(0xEC, 0xFD, 0xF5);
+    public static readonly Color Nav = Slate;
+    public static readonly Color NavElevated = SlateElevated;
+    public static readonly Color NavText = Color.White;
+    public static readonly Color NavMuted = NavInactive;
+
+    private static readonly string SansName = FindSansName();
+
+    public static readonly Font BodyFont = Sans(9.5F);
+    public static readonly Font UiFont = Sans(9F);
+    public static readonly Font SmallFont = Sans(8F);
+    public static readonly Font TinyFont = Sans(7.5F);
+    public static readonly Font SectionFont = Sans(8F, FontStyle.Bold);
+    public static readonly Font DisplayFont = Sans(18F, FontStyle.Bold);
+    public static readonly Font HeadingFont = Sans(14F, FontStyle.Bold);
+    public static readonly Font NumberFont = Sans(18F, FontStyle.Bold);
+    public static readonly Font TouchFont = Sans(10.5F, FontStyle.Bold);
+    public static readonly Font TotalFont = Sans(18F, FontStyle.Bold);
+    public static readonly Font MonoFont = Sans(9.5F);
+    public static readonly Font NavFont = Sans(9.5F);
+    public static readonly Font NavFontBold = Sans(9.5F, FontStyle.Bold);
 
     private static readonly Dictionary<string, (Color Colour, string Glyph)> Icons = new()
     {
@@ -88,7 +100,7 @@ public static class Theme
             using SolidBrush brush = new SolidBrush(entry.Colour);
             graphics.FillPath(brush, path);
 
-            using Font font = new Font("Segoe UI Semibold", size * 0.48F, FontStyle.Bold);
+            using Font font = Sans(size * 0.48F, FontStyle.Bold);
             using StringFormat format = new StringFormat
             {
                 Alignment = StringAlignment.Center,
@@ -159,12 +171,12 @@ public static class Theme
                 break;
             case "help":
                 graphics.DrawEllipse(pen, s * 0.14F, s * 0.10F, s * 0.72F, s * 0.72F);
-                using (Font font = new Font("Segoe UI Semibold", s * 0.44F, FontStyle.Bold))
+                using (Font font = Sans(s * 0.44F, FontStyle.Bold))
                 using (StringFormat format = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
                     graphics.DrawString("?", font, brush, new RectangleF(0, 0, s, s * 0.92F), format);
                 break;
             default:
-                using (Font font = new Font("Segoe UI Semibold", s * 0.52F, FontStyle.Bold))
+                using (Font font = Sans(s * 0.52F, FontStyle.Bold))
                 using (StringFormat format = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
                     graphics.DrawString(key.Substring(0, 1).ToUpperInvariant(), font, brush, new RectangleF(0, 0, s, s), format);
                 break;
@@ -291,7 +303,7 @@ public static class Theme
         return new Button
         {
             Text = title + "\n" + price,
-            Font = new Font("Segoe UI", 8.5F, FontStyle.Bold),
+            Font = Sans(8.5F, FontStyle.Bold),
             TextAlign = ContentAlignment.MiddleCenter,
             BackColor = Paper,
             ForeColor = Ink,
@@ -313,7 +325,7 @@ public static class Theme
         return new Button
         {
             Text = text,
-            Font = new Font("Segoe UI", 12.5F, FontStyle.Bold),
+            Font = Sans(12.5F, FontStyle.Bold),
             BackColor = Success,
             ForeColor = Color.White,
             FlatStyle = FlatStyle.Flat,
@@ -342,6 +354,8 @@ public static class Theme
         };
         panel.Paint += (sender, e) =>
         {
+            using (SolidBrush shadow = new SolidBrush(Shadow))
+                e.Graphics.FillRectangle(shadow, 1, 2, panel.Width - 1, panel.Height - 1);
             using Pen pen = new Pen(Border);
             e.Graphics.DrawRectangle(pen, 0, 0, panel.Width - 1, panel.Height - 1);
         };
@@ -352,7 +366,7 @@ public static class Theme
     {
         return new TextBox
         {
-            Font = new Font("Segoe UI", 10F),
+            Font = Sans(10F),
             BorderStyle = BorderStyle.FixedSingle,
             BackColor = Paper,
             ForeColor = Ink,
@@ -419,6 +433,30 @@ public static class Theme
     }
 
     public static string Money(decimal value) => "KSh " + value.ToString("N2");
+
+    public static string Money0(decimal value) => "KSh " + value.ToString("N0");
+
+    public static bool DarkMode { get; private set; }
+
+    public static void ApplyDarkMode(bool enable)
+    {
+        DarkMode = enable;
+    }
+
+    private static string FindSansName()
+    {
+        foreach (FontFamily family in FontFamily.Families)
+        {
+            if (string.Equals(family.Name, "Inter", StringComparison.OrdinalIgnoreCase))
+                return family.Name;
+        }
+        return "Segoe UI";
+    }
+
+    public static Font Sans(float size, FontStyle style = FontStyle.Regular)
+    {
+        return new Font(SansName, size, style);
+    }
 
     private static GraphicsPath RoundedRectangle(Rectangle rectangle, int radius)
     {

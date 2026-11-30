@@ -1,18 +1,44 @@
 using System;
 using System.Data;
 using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Linq;
 using System.Windows.Forms;
 
 namespace NexaMartPOS;
 
 public sealed class TransactionsForm : Form
 {
-    private readonly DateTimePicker _from = new DateTimePicker { Font = Theme.UiFont, Format = DateTimePickerFormat.Short, Width = 130 };
-    private readonly DateTimePicker _to = new DateTimePicker { Font = Theme.UiFont, Format = DateTimePickerFormat.Short, Width = 130 };
-    private readonly ListView _sales = Theme.CreateListView();
-    private readonly ListView _items = Theme.CreateListView();
-    private readonly Label _header = Theme.Heading("Select a transaction");
-    private readonly Label _totals = Theme.Caption("Sale totals appear here");
+    private readonly DateTimePicker _from = new DateTimePicker
+    {
+        Font = Theme.UiFont,
+        Format = DateTimePickerFormat.Custom,
+        CustomFormat = "dd MMM yyyy",
+        Width = 140
+    };
+    private readonly DateTimePicker _to = new DateTimePicker
+    {
+        Font = Theme.UiFont,
+        Format = DateTimePickerFormat.Custom,
+        CustomFormat = "dd MMM yyyy",
+        Width = 140
+    };
+    private readonly TextBox _search = Theme.SearchBox("Search invoice, customer, amount...");
+    private readonly DataGridView _grid = new DataGridView();
+    private readonly DataGridView _items = new DataGridView();
+    private readonly Label _detailHeader = Theme.Heading("Select a transaction");
+    private readonly Label _detailMeta = Theme.Caption("Sale details appear here");
+    private readonly Label _subtotal = ValueLabel("Subtotal");
+    private readonly Label _discount = ValueLabel("Discount");
+    private readonly Label _vat = ValueLabel("VAT 16%");
+    private readonly Label _total = ValueLabel("Total");
+    private readonly Label _paidVia = ValueLabel("Paid via");
+    private readonly Label _change = ValueLabel("Change");
+    private readonly Label _cashier = ValueLabel("Cashier");
+    private readonly Label _footer = Theme.Caption("Showing 0 sales");
+    private DataTable _currentSales = new DataTable();
+    private long _selectedSaleId;
+    private string _selectedInvoice = string.Empty;
 
     public TransactionsForm()
     {
@@ -20,133 +46,503 @@ public sealed class TransactionsForm : Form
         BackColor = Theme.Background;
         Font = Theme.UiFont;
         _from.Value = DateTime.Today.AddDays(-30);
-        _to.Value = DateTime.Today.AddDays(1);
+        _to.Value = DateTime.Today;
         BuildInterface();
         ApplyFilter();
     }
 
+    private static Label ValueLabel(string text)
+    {
+        return new Label
+        {
+            Text = text + ": -",
+            Font = Theme.SmallFont,
+            ForeColor = Theme.Ink,
+            AutoSize = false,
+            Dock = DockStyle.Fill,
+            TextAlign = ContentAlignment.MiddleLeft,
+            Margin = Padding.Empty
+        };
+    }
+
     private void BuildInterface()
     {
-        Panel filters = new Panel { Dock = DockStyle.Top, Height = 58, BackColor = Color.White, Padding = new Padding(16, 14, 0, 0) };
-        Label fromLabel = new Label { Text = "From", Font = Theme.SmallFont, ForeColor = Theme.Muted, Location = new Point(16, 19), AutoSize = true };
-        _from.Location = new Point(52, 13);
-        Label toLabel = new Label { Text = "To", Font = Theme.SmallFont, ForeColor = Theme.Muted, Location = new Point(200, 19), AutoSize = true };
-        _to.Location = new Point(224, 13);
-        Button apply = Theme.ActionButton("Apply Filter", "search", true);
-        apply.Location = new Point(372, 7);
-        apply.Click += (s, e) => ApplyFilter();
-        Button today = Theme.ActionButton("Today", "clock");
-        today.Location = new Point(510, 7);
-        today.Click += (s, e) => { _from.Value = DateTime.Today; _to.Value = DateTime.Today.AddDays(1); ApplyFilter(); };
-        filters.Controls.AddRange(new Control[] { fromLabel, _from, toLabel, _to, apply, today });
-        Controls.Add(filters);
-
-        SplitContainer split = new SplitContainer
+        TableLayoutPanel root = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
-            Orientation = Orientation.Vertical,
-            SplitterDistance = 620,
-            BackColor = Theme.Border
+            ColumnCount = 1,
+            RowCount = 3,
+            BackColor = Theme.Background,
+            Margin = Padding.Empty,
+            Padding = Padding.Empty
         };
-        split.Panel1.BackColor = Color.White;
-        split.Panel2.BackColor = Theme.Background;
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 66));
+        root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 34));
+        root.Controls.Add(BuildFilterBar(), 0, 0);
 
-        _sales.Dock = DockStyle.Fill;
-        _sales.BackColor = Color.White;
-        _sales.Columns.Add("Invoice", 155);
-        _sales.Columns.Add("Date", 155);
-        _sales.Columns.Add("Customer", 170);
-        _sales.Columns.Add("Items", 65, HorizontalAlignment.Right);
-        _sales.Columns.Add("Total", 120, HorizontalAlignment.Right);
-        _sales.Columns.Add("Payment", 95);
-        _sales.SelectedIndexChanged += (s, e) => LoadSaleDetail();
-        split.Panel1.Controls.Add(_sales);
-
-        Panel detail = new Panel { Dock = DockStyle.Fill, AutoScroll = true, Padding = new Padding(18, 14, 18, 14), BackColor = Color.White };
-        _header.Location = new Point(18, 14);
-        _totals.Location = new Point(18, 50);
-        _items.Location = new Point(18, 86);
-        _items.Size = new Size(460, 240);
-        _items.Columns.Add("Product", 250);
-        _items.Columns.Add("Qty", 55, HorizontalAlignment.Right);
-        _items.Columns.Add("Unit Price", 100, HorizontalAlignment.Right);
-        _items.Columns.Add("Line Total", 110, HorizontalAlignment.Right);
-
-        Button receipt = Theme.ActionButton("View Receipt", "receipt", true);
-        receipt.Location = new Point(18, 344);
-        receipt.Click += (s, e) =>
+        TableLayoutPanel workspace = new TableLayoutPanel
         {
-            if (_sales.SelectedItems.Count > 0)
-                new ReceiptForm(_sales.SelectedItems[0].Text).ShowDialog(this);
+            Dock = DockStyle.Fill,
+            ColumnCount = 2,
+            RowCount = 1,
+            BackColor = Theme.Background,
+            Margin = Padding.Empty,
+            Padding = new Padding(0, 12, 0, 0)
         };
-        detail.Controls.AddRange(new Control[] { _header, _totals, _items, receipt });
-        split.Panel2.Controls.Add(detail);
+        workspace.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 60));
+        workspace.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 40));
+        workspace.Controls.Add(BuildSalesPanel(), 0, 0);
+        workspace.Controls.Add(BuildDetailPanel(), 1, 0);
+        root.Controls.Add(workspace, 0, 1);
 
-        Controls.Add(split);
+        Panel footer = new Panel
+        {
+            Dock = DockStyle.Fill,
+            BackColor = Theme.Paper,
+            Margin = Padding.Empty,
+            Padding = new Padding(16, 0, 16, 0)
+        };
+        _footer.Dock = DockStyle.Fill;
+        _footer.AutoSize = false;
+        _footer.TextAlign = ContentAlignment.MiddleLeft;
+        _footer.Margin = Padding.Empty;
+        footer.Controls.Add(_footer);
+        root.Controls.Add(footer, 0, 2);
+
+        Controls.Add(root);
+    }
+
+    private Panel BuildFilterBar()
+    {
+        Panel bar = new Panel
+        {
+            Dock = DockStyle.Fill,
+            BackColor = Theme.Paper,
+            Margin = Padding.Empty,
+            Padding = new Padding(16, 11, 16, 9)
+        };
+        bar.Paint += (sender, e) =>
+        {
+            using Pen pen = new Pen(Theme.Border);
+            e.Graphics.DrawLine(pen, 0, bar.Height - 1, bar.Width, bar.Height - 1);
+        };
+
+        FlowLayoutPanel filters = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            FlowDirection = FlowDirection.LeftToRight,
+            WrapContents = false,
+            BackColor = Theme.Paper,
+            Margin = Padding.Empty,
+            Padding = Padding.Empty
+        };
+        filters.Controls.Add(new Label
+        {
+            Text = "From",
+            Font = Theme.SmallFont,
+            ForeColor = Theme.Muted,
+            AutoSize = true,
+            Margin = new Padding(0, 13, 6, 0)
+        });
+        filters.Controls.Add(_from);
+        filters.Controls.Add(new Label
+        {
+            Text = "To",
+            Font = Theme.SmallFont,
+            ForeColor = Theme.Muted,
+            AutoSize = true,
+            Margin = new Padding(12, 13, 6, 0)
+        });
+        filters.Controls.Add(_to);
+        filters.Controls.Add(QuickButton("Today", (s, e) =>
+        {
+            _from.Value = DateTime.Today;
+            _to.Value = DateTime.Today;
+            ApplyFilter();
+        }));
+        filters.Controls.Add(QuickButton("This Week", (s, e) =>
+        {
+            int offset = ((int)DateTime.Today.DayOfWeek + 6) % 7;
+            _from.Value = DateTime.Today.AddDays(-offset);
+            _to.Value = DateTime.Today;
+            ApplyFilter();
+        }));
+        filters.Controls.Add(QuickButton("This Month", (s, e) =>
+        {
+            _from.Value = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
+            _to.Value = DateTime.Today;
+            ApplyFilter();
+        }));
+        filters.Controls.Add(QuickButton("Apply", (s, e) => ApplyFilter()));
+
+        _search.Width = 280;
+        _search.Margin = new Padding(12, 6, 0, 0);
+        _search.TextChanged += (s, e) => ApplyFilter();
+        filters.Controls.Add(_search);
+
+        bar.Controls.Add(filters);
+        return bar;
+    }
+
+    private static Button QuickButton(string text, EventHandler handler)
+    {
+        Button button = Theme.ActionButton(text, "clock");
+        button.AutoSize = false;
+        button.Size = new Size(104, 34);
+        button.Margin = new Padding(8, 5, 0, 0);
+        button.Click += handler;
+        return button;
+    }
+
+    private Panel BuildSalesPanel()
+    {
+        Panel card = Theme.CardPanel();
+        card.Dock = DockStyle.Fill;
+        card.Margin = new Padding(0, 0, 10, 0);
+        card.Padding = new Padding(10, 10, 10, 10);
+
+        Theme.StyleGrid(_grid);
+        _grid.Dock = DockStyle.Fill;
+        _grid.Margin = Padding.Empty;
+        _grid.AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.None;
+        _grid.RowTemplate.Height = 34;
+        _grid.ColumnHeadersHeight = 36;
+        _grid.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
+        _grid.MultiSelect = false;
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Invoice", Width = 118, ReadOnly = true });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Date", Width = 176, ReadOnly = true });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn
+        {
+            HeaderText = "Customer",
+            AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill,
+            FillWeight = 100,
+            MinimumWidth = 140,
+            ReadOnly = true
+        });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Cashier", Width = 90, ReadOnly = true });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn
+        {
+            HeaderText = "Items",
+            Width = 62,
+            ReadOnly = true,
+            DefaultCellStyle = new DataGridViewCellStyle { Alignment = DataGridViewContentAlignment.MiddleRight }
+        });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn
+        {
+            HeaderText = "Total",
+            Width = 120,
+            ReadOnly = true,
+            DefaultCellStyle = new DataGridViewCellStyle { Alignment = DataGridViewContentAlignment.MiddleRight }
+        });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Payment", Width = 90, ReadOnly = true });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Status", Width = 92, ReadOnly = true });
+        _grid.CellPainting += GridCellPainting;
+        _grid.SelectionChanged += (s, e) => LoadSaleDetail();
+        card.Controls.Add(_grid);
+        return card;
+    }
+
+    private Panel BuildDetailPanel()
+    {
+        Panel card = Theme.CardPanel();
+        card.Dock = DockStyle.Fill;
+        card.Padding = new Padding(14, 12, 14, 12);
+
+        Panel scroll = new Panel
+        {
+            Dock = DockStyle.Fill,
+            AutoScroll = true,
+            BackColor = Theme.Paper,
+            Padding = new Padding(4)
+        };
+
+        TableLayoutPanel layout = new TableLayoutPanel
+        {
+            Dock = DockStyle.Top,
+            ColumnCount = 1,
+            RowCount = 5,
+            BackColor = Theme.Paper,
+            Margin = Padding.Empty,
+            Padding = Padding.Empty,
+            AutoSize = true
+        };
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 30));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 24));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 34));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 270));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 210));
+
+        _detailHeader.Dock = DockStyle.Fill;
+        _detailHeader.Margin = Padding.Empty;
+        layout.Controls.Add(_detailHeader, 0, 0);
+        _detailMeta.Dock = DockStyle.Fill;
+        _detailMeta.Margin = Padding.Empty;
+        layout.Controls.Add(_detailMeta, 0, 1);
+        layout.Controls.Add(BuildDetailActions(), 0, 2);
+        layout.Controls.Add(BuildItemsTable(), 0, 3);
+        layout.Controls.Add(BuildSummary(), 0, 4);
+
+        scroll.Controls.Add(layout);
+        card.Controls.Add(scroll);
+        return card;
+    }
+
+    private FlowLayoutPanel BuildDetailActions()
+    {
+        FlowLayoutPanel actions = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            FlowDirection = FlowDirection.LeftToRight,
+            WrapContents = false,
+            BackColor = Theme.Paper,
+            Margin = Padding.Empty,
+            Padding = Padding.Empty
+        };
+        Button receipt = Theme.ActionButton("View Receipt", "receipt", true);
+        receipt.AutoSize = false;
+        receipt.Size = new Size(130, 34);
+        receipt.Margin = new Padding(0, 0, 8, 0);
+        receipt.Click += (s, e) => OpenReceipt();
+        Button reprint = Theme.ActionButton("Reprint", "receipt");
+        reprint.AutoSize = false;
+        reprint.Size = new Size(104, 34);
+        reprint.Margin = new Padding(0, 0, 8, 0);
+        reprint.Click += (s, e) => OpenReceipt();
+        Button refund = Theme.ActionButton("Refund", "delete");
+        refund.AutoSize = false;
+        refund.Size = new Size(104, 34);
+        refund.Click += (s, e) => MessageBox.Show("Refunds are processed at the counter terminal.", "Refund",
+            MessageBoxButtons.OK, MessageBoxIcon.Information);
+        actions.Controls.Add(receipt);
+        actions.Controls.Add(reprint);
+        actions.Controls.Add(refund);
+        return actions;
+    }
+
+    private Panel BuildItemsTable()
+    {
+        Panel wrapper = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Paper, Margin = Padding.Empty };
+        Theme.StyleGrid(_items);
+        _items.Dock = DockStyle.Fill;
+        _items.Margin = Padding.Empty;
+        _items.AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.None;
+        _items.RowTemplate.Height = 30;
+        _items.ColumnHeadersHeight = 32;
+        _items.Columns.Add(new DataGridViewTextBoxColumn
+        {
+            HeaderText = "Product",
+            AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill,
+            FillWeight = 100,
+            MinimumWidth = 130
+        });
+        _items.Columns.Add(new DataGridViewTextBoxColumn
+        {
+            HeaderText = "Qty",
+            Width = 54,
+            DefaultCellStyle = new DataGridViewCellStyle { Alignment = DataGridViewContentAlignment.MiddleRight }
+        });
+        _items.Columns.Add(new DataGridViewTextBoxColumn
+        {
+            HeaderText = "Unit Price",
+            Width = 100,
+            DefaultCellStyle = new DataGridViewCellStyle { Alignment = DataGridViewContentAlignment.MiddleRight }
+        });
+        _items.Columns.Add(new DataGridViewTextBoxColumn
+        {
+            HeaderText = "Line Total",
+            Width = 110,
+            DefaultCellStyle = new DataGridViewCellStyle { Alignment = DataGridViewContentAlignment.MiddleRight }
+        });
+        wrapper.Controls.Add(_items);
+        return wrapper;
+    }
+
+    private TableLayoutPanel BuildSummary()
+    {
+        TableLayoutPanel summary = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 2,
+            RowCount = 7,
+            BackColor = Theme.Paper,
+            Margin = Padding.Empty,
+            Padding = new Padding(8)
+        };
+        summary.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+        summary.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+        for (int i = 0; i < 7; i++)
+            summary.RowStyles.Add(new RowStyle(SizeType.Absolute, 26));
+
+        summary.Controls.Add(_subtotal, 0, 0);
+        summary.Controls.Add(_discount, 1, 0);
+        summary.Controls.Add(_vat, 0, 1);
+        summary.Controls.Add(_paidVia, 1, 1);
+        summary.Controls.Add(_total, 0, 2);
+        summary.Controls.Add(_change, 1, 2);
+        summary.Controls.Add(_cashier, 0, 3);
+        _total.Font = Theme.SectionFont;
+        _total.ForeColor = Theme.Success;
+        return summary;
+    }
+
+    private void GridCellPainting(object sender, DataGridViewCellPaintingEventArgs e)
+    {
+        if (e.RowIndex < 0 || e.ColumnIndex < 0) return;
+        if (_grid.Columns[e.ColumnIndex].HeaderText != "Status") return;
+
+        e.PaintBackground(e.CellBounds, true);
+        e.Handled = true;
+        Rectangle pill = new Rectangle(e.CellBounds.X + 10, e.CellBounds.Y + 7, e.CellBounds.Width - 20, 20);
+        using GraphicsPath path = RoundedPath(pill, 10);
+        using SolidBrush brush = new SolidBrush(Theme.Success);
+        e.Graphics.FillPath(brush, path);
+        TextRenderer.DrawText(e.Graphics, "Paid", Theme.TinyFont, pill, Color.White,
+            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
     }
 
     public void ApplyFilter()
     {
-        _sales.Items.Clear();
-        DataTable table = Database.Query(@"SELECT s.Id, s.InvoiceNo, s.SaleDate, c.Name AS Customer, s.Total, s.PaymentMethod,
+        string term = _search.Text.Trim();
+        _currentSales = Database.Query(@"SELECT s.Id, s.InvoiceNo, s.SaleDate, c.Name AS Customer, s.Cashier,
+                                           s.Total, s.PaymentMethod, s.SubTotal, s.Tax, s.Discount,
                                            (SELECT COUNT(*) FROM SaleItems i WHERE i.SaleId = s.Id) AS Items
-                                           FROM Sales s JOIN Customers c ON c.Id = s.CustomerId
-                                           WHERE date(s.SaleDate) BETWEEN @from AND @to
-                                           ORDER BY s.SaleDate DESC",
+                                        FROM Sales s JOIN Customers c ON c.Id = s.CustomerId
+                                        WHERE date(s.SaleDate) BETWEEN @from AND @to
+                                          AND (@term = '' OR s.InvoiceNo LIKE '%' || @term || '%'
+                                               OR c.Name LIKE '%' || @term || '%'
+                                               OR CAST(s.Total AS TEXT) LIKE '%' || @term || '%')
+                                        ORDER BY s.SaleDate DESC",
             command =>
             {
                 command.Parameters.AddWithValue("@from", _from.Value.Date.ToString("yyyy-MM-dd"));
                 command.Parameters.AddWithValue("@to", _to.Value.Date.ToString("yyyy-MM-dd"));
+                command.Parameters.AddWithValue("@term", term);
             });
 
-        foreach (DataRow row in table.Rows)
+        _grid.Rows.Clear();
+        foreach (DataRow row in _currentSales.Rows)
         {
-            ListViewItem item = new ListViewItem(row["InvoiceNo"].ToString(), "receipt") { Tag = row["Id"] };
-            item.SubItems.Add(Convert.ToDateTime(row["SaleDate"]).ToString("dd MMM yyyy HH:mm"));
-            item.SubItems.Add(row["Customer"].ToString());
-            item.SubItems.Add(row["Items"].ToString());
-            item.SubItems.Add(Theme.Money(Convert.ToDecimal(row["Total"])));
-            item.SubItems.Add(row["PaymentMethod"].ToString());
-            _sales.Items.Add(item);
+            int index = _grid.Rows.Add(
+                ShortInvoice(row["InvoiceNo"].ToString()),
+                Convert.ToDateTime(row["SaleDate"]).ToString("dd MMM yyyy, HH:mm"),
+                row["Customer"].ToString(),
+                row["Cashier"].ToString(),
+                row["Items"].ToString(),
+                Theme.Money(Convert.ToDecimal(row["Total"])),
+                row["PaymentMethod"].ToString(),
+                "Paid");
+            _grid.Rows[index].Tag = row["Id"];
+            _grid.Rows[index].Cells[0].Tag = row["InvoiceNo"].ToString();
+            _grid.Rows[index].Cells[0].ToolTipText = "Invoice " + row["InvoiceNo"];
         }
 
-        if (_sales.Items.Count > 0) _sales.Items[0].Selected = true;
+        UpdateFooter();
+        if (_grid.Rows.Count > 0)
+            _grid.Rows[0].Selected = true;
         else
         {
-            _header.Text = "No transactions in range";
-            _totals.Text = "Adjust the date filter to see sales";
-            _items.Items.Clear();
+            _detailHeader.Text = "No transactions in range";
+            _detailMeta.Text = "Adjust the date filter or search text";
+            _items.Rows.Clear();
         }
+    }
+
+    private void UpdateFooter()
+    {
+        int count = _currentSales.Rows.Count;
+        decimal total = SumColumn("Total");
+        decimal cash = SumPayment("Cash");
+        decimal mpesa = SumPayment("M-Pesa");
+        decimal card = SumPayment("Card");
+        _footer.Text = $"Showing {count} sale(s) | Total {Theme.Money(total)} | Cash {Theme.Money(cash)} | " +
+                       $"M-Pesa {Theme.Money(mpesa)} | Card {Theme.Money(card)}";
+    }
+
+    private decimal SumColumn(string column)
+    {
+        decimal value = 0;
+        foreach (DataRow row in _currentSales.Rows)
+            value += Convert.ToDecimal(row[column]);
+        return value;
+    }
+
+    private decimal SumPayment(string payment)
+    {
+        decimal value = 0;
+        foreach (DataRow row in _currentSales.Rows)
+        {
+            string method = row["PaymentMethod"].ToString();
+            if (string.Equals(method, payment, StringComparison.OrdinalIgnoreCase) ||
+                (payment == "M-Pesa" && method.IndexOf("pesa", StringComparison.OrdinalIgnoreCase) >= 0))
+                value += Convert.ToDecimal(row["Total"]);
+        }
+        return value;
+    }
+
+    private static string ShortInvoice(string invoice)
+    {
+        string[] parts = (invoice ?? string.Empty).Split('-');
+        if (parts.Length < 3) return invoice ?? string.Empty;
+        string datePart = parts.Length >= 3 ? parts[1] : string.Empty;
+        string sequence = parts.Last();
+        string shortDate = datePart.Length >= 4 ? datePart.Substring(datePart.Length - 4) : datePart;
+        return "INV-" + shortDate + "-" + sequence;
     }
 
     private void LoadSaleDetail()
     {
-        if (_sales.SelectedItems.Count == 0) return;
-        long id = Convert.ToInt64(_sales.SelectedItems[0].Tag);
-        _header.Text = _sales.SelectedItems[0].Text;
+        if (_grid.SelectedRows.Count == 0) return;
+        DataGridViewRow selected = _grid.SelectedRows[0];
+        _selectedSaleId = Convert.ToInt64(selected.Tag);
+        _selectedInvoice = selected.Cells[0].Tag as string ?? selected.Cells[0].ToolTipText;
+        _detailHeader.Text = ShortInvoice(_selectedInvoice);
+        _detailMeta.Text = selected.Cells[1].Value + "  |  " + selected.Cells[2].Value + "  |  " +
+                           selected.Cells[6].Value;
 
-        DataTable sale = Database.Query(@"SELECT s.SubTotal, s.Tax, s.Discount, s.Total, s.PaymentMethod, c.Name AS Customer
-                                          FROM Sales s JOIN Customers c ON c.Id = s.CustomerId WHERE s.Id = @id",
-            command => command.Parameters.AddWithValue("@id", id));
-        if (sale.Rows.Count > 0)
+        DataRow[] found = _currentSales.Select("Id = " + _selectedSaleId);
+        if (found.Length > 0)
         {
-            DataRow row = sale.Rows[0];
-            _totals.Text = $"Customer: {row["Customer"]}   |   Payment: {row["PaymentMethod"]}   |   " +
-                           $"Subtotal {Theme.Money(Convert.ToDecimal(row["SubTotal"]))}   |   " +
-                           $"VAT {Theme.Money(Convert.ToDecimal(row["Tax"]))}   |   " +
-                           $"TOTAL {Theme.Money(Convert.ToDecimal(row["Total"]))}";
+            DataRow sale = found[0];
+            decimal total = Convert.ToDecimal(sale["Total"]);
+            _subtotal.Text = "Subtotal: " + Theme.Money(Convert.ToDecimal(sale["SubTotal"]));
+            _discount.Text = "Discount: " + Theme.Money(Convert.ToDecimal(sale["Discount"]));
+            _vat.Text = "VAT 16%: " + Theme.Money(Convert.ToDecimal(sale["Tax"]));
+            _total.Text = "Total: " + Theme.Money(total);
+            _paidVia.Text = "Paid via: " + sale["PaymentMethod"];
+            _change.Text = "Change: " + Theme.Money(0m);
+            _cashier.Text = "Cashier: " + sale["Cashier"];
         }
 
-        _items.Items.Clear();
-        DataTable lines = Database.Query("SELECT ProductName, Quantity, UnitPrice, LineTotal FROM SaleItems WHERE SaleId = @id",
-            command => command.Parameters.AddWithValue("@id", id));
+        _items.Rows.Clear();
+        DataTable lines = Database.Query(@"SELECT ProductName, Quantity, UnitPrice, LineTotal
+                                           FROM SaleItems WHERE SaleId = @id ORDER BY Id",
+            command => command.Parameters.AddWithValue("@id", _selectedSaleId));
         foreach (DataRow line in lines.Rows)
         {
-            ListViewItem item = new ListViewItem(line["ProductName"].ToString(), "product");
-            item.SubItems.Add(line["Quantity"].ToString());
-            item.SubItems.Add(Theme.Money(Convert.ToDecimal(line["UnitPrice"])));
-            item.SubItems.Add(Theme.Money(Convert.ToDecimal(line["LineTotal"])));
-            _items.Items.Add(item);
+            _items.Rows.Add(
+                line["ProductName"].ToString(),
+                line["Quantity"].ToString(),
+                Theme.Money(Convert.ToDecimal(line["UnitPrice"])),
+                Theme.Money(Convert.ToDecimal(line["LineTotal"])));
         }
+    }
+
+    private void OpenReceipt()
+    {
+        if (string.IsNullOrWhiteSpace(_selectedInvoice)) return;
+        new ReceiptForm(_selectedInvoice).ShowDialog(this);
+    }
+
+    private static GraphicsPath RoundedPath(Rectangle rectangle, int radius)
+    {
+        int diameter = radius * 2;
+        GraphicsPath path = new GraphicsPath();
+        path.AddArc(rectangle.X, rectangle.Y, diameter, diameter, 180, 90);
+        path.AddArc(rectangle.Right - diameter, rectangle.Y, diameter, diameter, 270, 90);
+        path.AddArc(rectangle.Right - diameter, rectangle.Bottom - diameter, diameter, diameter, 0, 90);
+        path.AddArc(rectangle.X, rectangle.Bottom - diameter, diameter, diameter, 90, 90);
+        path.CloseFigure();
+        return path;
     }
 }
