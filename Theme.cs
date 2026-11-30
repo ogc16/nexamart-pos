@@ -19,11 +19,16 @@ public static class Theme
     public static readonly Color Success = Color.FromArgb(22, 128, 72);
     public static readonly Color Danger = Color.FromArgb(190, 45, 45);
     public static readonly Color Warning = Color.FromArgb(205, 115, 15);
+    public static readonly Color SurfaceTint = Color.FromArgb(244, 249, 253);
+    public static readonly Color PrimarySoft = Color.FromArgb(225, 239, 250);
+    public static readonly Color SuccessSoft = Color.FromArgb(226, 246, 235);
 
     public static readonly Font UiFont = new Font("Segoe UI", 9F);
     public static readonly Font SmallFont = new Font("Segoe UI", 8F);
     public static readonly Font HeadingFont = new Font("Segoe UI", 17F, FontStyle.Bold);
     public static readonly Font NumberFont = new Font("Segoe UI", 22F, FontStyle.Bold);
+    public static readonly Font TouchFont = new Font("Segoe UI", 11F, FontStyle.Bold);
+    public static readonly Font TotalFont = new Font("Segoe UI", 27F, FontStyle.Bold);
     public static readonly Font MonoFont = new Font("Consolas", 10F);
 
     private static readonly Dictionary<string, (Color Colour, string Glyph)> Icons = new()
@@ -130,6 +135,59 @@ public static class Theme
             MinimumSize = new Size(104, 34),
             Cursor = Cursors.Hand,
             FlatAppearance = { BorderColor = prominent ? Primary : Border, BorderSize = 1 }
+        };
+    }
+
+    public static Button ChipButton(string text, bool selected)
+    {
+        return new Button
+        {
+            Text = text,
+            Font = new Font("Segoe UI", 9F, FontStyle.Bold),
+            BackColor = selected ? Primary : Color.White,
+            ForeColor = selected ? Color.White : Text,
+            FlatStyle = FlatStyle.Flat,
+            FlatAppearance = { BorderColor = selected ? Primary : Border, BorderSize = 1 },
+            Padding = new Padding(10, 5, 10, 5),
+            MinimumSize = new Size(84, 30),
+            AutoSize = true,
+            Cursor = Cursors.Hand
+        };
+    }
+
+    public static Button TileButton(string title, string price)
+    {
+        return new Button
+        {
+            Text = title + "\n" + price,
+            Font = new Font("Segoe UI", 9F, FontStyle.Bold),
+            TextAlign = ContentAlignment.MiddleCenter,
+            BackColor = Color.White,
+            ForeColor = Text,
+            FlatStyle = FlatStyle.Flat,
+            FlatAppearance = { BorderColor = Border, BorderSize = 1 },
+            Size = new Size(148, 64),
+            Margin = new Padding(0, 0, 8, 0),
+            Cursor = Cursors.Hand
+        };
+    }
+
+    public static Button PayButton(string text)
+    {
+        return new Button
+        {
+            Text = text,
+            Font = new Font("Segoe UI", 13F, FontStyle.Bold),
+            BackColor = Success,
+            ForeColor = Color.White,
+            FlatStyle = FlatStyle.Flat,
+            FlatAppearance = { BorderSize = 0 },
+            Image = Icon("sale", 20),
+            TextImageRelation = TextImageRelation.ImageBeforeText,
+            Padding = new Padding(14, 8, 14, 8),
+            MinimumSize = new Size(240, 56),
+            AutoSize = true,
+            Cursor = Cursors.Hand
         };
     }
 
