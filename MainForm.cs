@@ -38,7 +38,7 @@ public sealed class MainForm : Form
     };
     private readonly Dictionary<Type, string> _subtitles = new Dictionary<Type, string>
     {
-        [typeof(DashboardForm)] = "Today at a glance, from sales to stock health",
+        [typeof(DashboardForm)] = "Today at a glance",
         [typeof(POSForm)] = "Scan, choose, and complete a sale without leaving the counter",
         [typeof(ProductsForm)] = "Catalogue, categories, pricing, and stock levels",
         [typeof(CustomersForm)] = "Customer records and their purchase history",
@@ -58,6 +58,9 @@ public sealed class MainForm : Form
     private Timer _captureTimer;
     private int _captureStep;
 
+    private bool _collapsed = false;
+    private ComboBox _userCombo;
+    private TableLayoutPanel _root;
     public MainForm(string captureDirectory = null)
     {
         Current = this;
@@ -146,6 +149,7 @@ public sealed class MainForm : Form
             Margin = Padding.Empty,
             Padding = Padding.Empty
         };
+        _root = root;
         root.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 224));
         root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
 
@@ -161,12 +165,11 @@ public sealed class MainForm : Form
             Margin = Padding.Empty,
             Padding = Padding.Empty
         };
-        workspace.RowStyles.Add(new RowStyle(SizeType.Absolute, 100));
+        workspace.RowStyles.Add(new RowStyle(SizeType.Absolute, 104));
         workspace.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         workspace.RowStyles.Add(new RowStyle(SizeType.Absolute, 30));
 
-        workspace.Controls.Add(BuildTopBar(), 0, 0);
-
+        workspace.Controls.Add(BuildAppBar(), 0, 0);
         _contentHost.Dock = DockStyle.Fill;
         _contentHost.BackColor = Theme.Background;
         _contentHost.Padding = new Padding(20, 18, 20, 18);
@@ -185,7 +188,157 @@ public sealed class MainForm : Form
         OpenChild<DashboardForm>();
     }
 
-    private Panel BuildSidebar()
+    private Panel BuildAppBar()
+    {
+        Panel bar = new Panel
+        {
+            Dock = DockStyle.Fill,
+            BackColor = Theme.Paper,
+            Padding = new Padding(24, 10, 24, 6),
+            Margin = Padding.Empty
+        };
+        bar.Paint += (sender, e) =>
+        {
+            using Pen pen = new Pen(Theme.Border);
+            e.Graphics.DrawLine(pen, 0, bar.Height - 1, bar.Width, bar.Height - 1);
+        };
+
+        TableLayoutPanel layout = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 3,
+            RowCount = 1,
+            BackColor = Theme.Paper,
+            Margin = Padding.Empty,
+            Padding = Padding.Empty
+        };
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 210));
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+
+        FlowLayoutPanel brand = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            FlowDirection = FlowDirection.LeftToRight,
+            WrapContents = false,
+            BackColor = Theme.Paper,
+            Margin = Padding.Empty,
+            Padding = Padding.Empty
+        };
+        Button menuBtn = new Button
+        {
+            Text = "☰",
+            Font = Theme.UiFont,
+            ForeColor = Theme.Ink,
+            FlatStyle = FlatStyle.Flat,
+            BackColor = Color.Transparent,
+            Size = new Size(36, 36),
+            Margin = new Padding(0, 6, 8, 0)
+        };
+        menuBtn.FlatAppearance.BorderSize = 0;
+        menuBtn.Click += (s, e) => ToggleSidebar();
+        Label brandLabel = new Label
+        {
+            Text = "NexaMart POS",
+            Font = Theme.SectionFont,
+            ForeColor = Theme.Maroon,
+            AutoSize = true,
+            Margin = new Padding(0, 13, 0, 0)
+        };
+        brand.Controls.Add(menuBtn);
+        brand.Controls.Add(brandLabel);
+
+        TableLayoutPanel titleStack = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 1,
+            RowCount = 2,
+            BackColor = Theme.Paper,
+            Margin = Padding.Empty,
+            Padding = new Padding(10, 0, 10, 0)
+        };
+        titleStack.RowStyles.Add(new RowStyle(SizeType.Absolute, 46));
+        titleStack.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        _pageTitle.Font = Theme.Sans(18F, FontStyle.Bold);
+        _pageTitle.AutoEllipsis = true;
+        _pageTitle.ForeColor = Theme.Ink;
+        _pageTitle.AutoSize = false;
+        _pageTitle.Dock = DockStyle.Fill;
+        _pageTitle.TextAlign = ContentAlignment.MiddleLeft;
+        _pageTitle.Margin = Padding.Empty;
+        _pageSubtitle.Font = Theme.SmallFont;
+        _pageSubtitle.ForeColor = Theme.Muted;
+        _pageSubtitle.AutoEllipsis = true;
+        _pageSubtitle.AutoSize = false;
+        _pageSubtitle.Dock = DockStyle.Fill;
+        _pageSubtitle.TextAlign = ContentAlignment.MiddleLeft;
+        _pageSubtitle.Margin = Padding.Empty;
+        titleStack.Controls.Add(_pageTitle, 0, 0);
+        titleStack.Controls.Add(_pageSubtitle, 0, 1);
+
+        FlowLayoutPanel actions = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Right,
+            Width = 450,
+            FlowDirection = FlowDirection.RightToLeft,
+            WrapContents = false,
+            AutoSize = false,
+            BackColor = Theme.Paper,
+            Margin = Padding.Empty,
+            Padding = Padding.Empty
+        };
+        Button newSale = Theme.ActionButton("+ New Sale", "add", true);
+        newSale.Image = null;
+        newSale.BackColor = Theme.Maroon;
+        newSale.FlatAppearance.BorderColor = Theme.MaroonDark;
+        newSale.FlatAppearance.MouseOverBackColor = Theme.MaroonDark;
+        newSale.FlatAppearance.MouseDownBackColor = Theme.MaroonDark;
+        newSale.Font = Theme.TouchFont;
+        newSale.AutoSize = false;
+        newSale.Size = new Size(174, 48);
+        newSale.Margin = new Padding(8, 6, 0, 0);
+        newSale.Click += (s, e) => OpenChild<POSForm>();
+
+        _userCombo = new ComboBox
+        {
+            Width = 112,
+            DropDownStyle = ComboBoxStyle.DropDownList,
+            Font = Theme.SmallFont,
+            ForeColor = Theme.Ink,
+            BackColor = Theme.Paper,
+            Items = { "Admin", "User1", "User2" },
+            SelectedIndex = 0,
+            Margin = new Padding(8, 9, 0, 0)
+        };
+        _userCombo.SelectedIndexChanged += UserCombo_SelectedIndexChanged;
+
+        actions.Controls.Add(newSale);
+        actions.Controls.Add(_userCombo);
+
+        layout.Controls.Add(brand, 0, 0);
+        layout.Controls.Add(titleStack, 1, 0);
+        layout.Controls.Add(actions, 2, 0);
+        bar.Controls.Add(layout);
+        return bar;
+    }
+
+
+    private void ToggleSidebar()
+    {
+        _collapsed = !_collapsed;
+        if (_root != null)
+        {
+            _root.ColumnStyles[0] = new ColumnStyle(SizeType.Absolute, _collapsed ? 60 : 260);
+            _root.PerformLayout();
+        }
+    }
+
+    private void UserCombo_SelectedIndexChanged(object sender, EventArgs e)
+    {
+        int sel = _userCombo.SelectedIndex;
+        if (_navButtons.TryGetValue("reports", out Button reportsButton))
+            reportsButton.Visible = sel == 0;
+    }    private Panel BuildSidebar()
     {
         Panel sidebar = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Nav };
 
@@ -243,7 +396,7 @@ public sealed class MainForm : Form
         Panel mark = new Panel { Location = new Point(0, 2), Size = new Size(40, 40), BackColor = Theme.Accent };
         mark.Paint += (sender, e) =>
         {
-            using Font font = new Font("Constantia", 18F, FontStyle.Bold);
+            using Font font = Theme.Sans(18F, FontStyle.Bold);
             using StringFormat format = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
             e.Graphics.DrawString("N", font, Brushes.White, new RectangleF(0, 0, mark.Width, mark.Height), format);
         };
@@ -251,7 +404,7 @@ public sealed class MainForm : Form
         Label wordmark = new Label
         {
             Text = "NEXAMART",
-            Font = new Font("Constantia", 12.5F, FontStyle.Bold),
+            Font = Theme.Sans(12.5F, FontStyle.Bold),
             ForeColor = Theme.NavText,
             Location = new Point(50, 2),
             Size = new Size(146, 26),
@@ -261,7 +414,7 @@ public sealed class MainForm : Form
         Label caption = new Label
         {
             Text = "RETAIL POS",
-            Font = new Font("Segoe UI", 7F, FontStyle.Bold),
+            Font = Theme.Sans(7F, FontStyle.Bold),
             ForeColor = Theme.NavMuted,
             Location = new Point(52, 28),
             Size = new Size(142, 16),
@@ -284,7 +437,7 @@ public sealed class MainForm : Form
         return new Label
         {
             Text = text.ToUpperInvariant(),
-            Font = new Font("Segoe UI", 7.5F, FontStyle.Bold),
+            Font = Theme.Sans(7.5F, FontStyle.Bold),
             ForeColor = Theme.NavMuted,
             Margin = new Padding(4, topGap, 0, 8),
             AutoSize = true
@@ -296,13 +449,13 @@ public sealed class MainForm : Form
         Button button = new Button
         {
             Text = "  " + text,
-            Image = Theme.NavIcon(iconKey, 18, Theme.NavMuted),
+            Image = Theme.NavIcon(iconKey, 18, Theme.NavInactive),
             ImageAlign = ContentAlignment.MiddleLeft,
             TextAlign = ContentAlignment.MiddleLeft,
             TextImageRelation = TextImageRelation.ImageBeforeText,
             Font = Theme.NavFont,
             BackColor = Theme.Nav,
-            ForeColor = Theme.NavMuted,
+            ForeColor = Theme.NavInactive,
             FlatStyle = FlatStyle.Flat,
             Size = new Size(196, 42),
             Margin = new Padding(0, 0, 0, 3),
@@ -331,10 +484,10 @@ public sealed class MainForm : Form
         foreach (KeyValuePair<string, Button> pair in _navButtons)
         {
             bool active = pair.Key == key;
-            pair.Value.BackColor = active ? Theme.NavElevated : Theme.Nav;
-            pair.Value.ForeColor = active ? Theme.NavText : Theme.NavMuted;
+            pair.Value.BackColor = active ? Theme.Maroon : Theme.Nav;
+            pair.Value.ForeColor = active ? Color.White : Theme.NavInactive;
             pair.Value.Font = active ? Theme.NavFontBold : Theme.NavFont;
-            pair.Value.Image = Theme.NavIcon(_navIconKeys[pair.Key], 18, active ? Theme.NavText : Theme.NavMuted);
+            pair.Value.Image = Theme.NavIcon(_navIconKeys[pair.Key], 18, active ? Color.White : Theme.NavInactive);
         }
     }
 
@@ -363,7 +516,7 @@ public sealed class MainForm : Form
         layout.Controls.Add(new Label
         {
             Text = "Admin cashier",
-            Font = new Font("Segoe UI", 9F, FontStyle.Bold),
+            Font = Theme.Sans(9F, FontStyle.Bold),
             ForeColor = Theme.NavText,
             Dock = DockStyle.Fill,
             TextAlign = ContentAlignment.MiddleLeft,
@@ -372,8 +525,8 @@ public sealed class MainForm : Form
         layout.Controls.Add(new Label
         {
             Text = "Main counter  |  Shift open",
-            Font = new Font("Segoe UI", 7.5F),
-            ForeColor = Theme.NavMuted,
+            Font = Theme.SmallFont,
+            ForeColor = Theme.NavInactive,
             Dock = DockStyle.Fill,
             TextAlign = ContentAlignment.MiddleLeft,
             Margin = Padding.Empty
@@ -381,8 +534,8 @@ public sealed class MainForm : Form
         layout.Controls.Add(new Label
         {
             Text = "Local SQLite  |  nexamart.db",
-            Font = new Font("Segoe UI", 7F),
-            ForeColor = Theme.NavMuted,
+            Font = Theme.SmallFont,
+            ForeColor = Theme.NavInactive,
             Dock = DockStyle.Fill,
             TextAlign = ContentAlignment.MiddleLeft,
             AutoEllipsis = true,
@@ -433,7 +586,7 @@ public sealed class MainForm : Form
         titleStack.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
         _pageTitle.Text = "Dashboard";
-        _pageTitle.Font = new Font("Constantia", 21F, FontStyle.Bold);
+        _pageTitle.Font = Theme.Sans(21F, FontStyle.Bold);
         _pageTitle.ForeColor = Theme.Ink;
         _pageTitle.AutoSize = false;
         _pageTitle.Dock = DockStyle.Fill;
@@ -503,7 +656,7 @@ public sealed class MainForm : Form
         _statusText.AutoSize = true;
         _statusText.Location = new Point(22, 7);
 
-        _clock.Font = new Font("Segoe UI", 8F, FontStyle.Bold);
+        _clock.Font = Theme.SectionFont;
         _clock.ForeColor = Theme.Primary;
         _clock.AutoSize = true;
         _clock.Anchor = AnchorStyles.Top | AnchorStyles.Right;
@@ -517,17 +670,24 @@ public sealed class MainForm : Form
             Anchor = AnchorStyles.Top | AnchorStyles.Right
         };
 
-        bar.Controls.AddRange(new Control[] { _statusText, _clock, database });
-        bar.Resize += (s, e) =>
+        _topDate.Font = Theme.SmallFont;
+        _topDate.ForeColor = Theme.Muted;
+        _topDate.Text = DateTime.Now.ToString("ddd, dd MMM yyyy");
+        _topDate.AutoSize = false;
+        _topDate.Width = 160;
+        _topDate.Height = 24;
+        _topDate.TextAlign = ContentAlignment.MiddleRight;
+        _topDate.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+
+        bar.Controls.AddRange(new Control[] { _statusText, _clock, database, _topDate });
+        void PlaceStatusControls()
         {
             _clock.Location = new Point(bar.Width - _clock.Width - 22, 7);
             database.Location = new Point(_clock.Left - database.Width - 18, 7);
-        };
-        bar.HandleCreated += (s, e) =>
-        {
-            _clock.Location = new Point(bar.Width - _clock.Width - 22, 7);
-            database.Location = new Point(_clock.Left - database.Width - 18, 7);
-        };
+            _topDate.Location = new Point(database.Left - _topDate.Width - 18, 5);
+        }
+        bar.Resize += (s, e) => PlaceStatusControls();
+        bar.HandleCreated += (s, e) => PlaceStatusControls();
         return bar;
     }
 
@@ -561,6 +721,9 @@ public sealed class MainForm : Form
                 return true;
             case Keys.F1:
                 new HelpForm().ShowDialog(this);
+                return true;
+            case Keys.Control | Keys.S:
+                ToggleSidebar();
                 return true;
         }
         return base.ProcessCmdKey(ref msg, keyData);

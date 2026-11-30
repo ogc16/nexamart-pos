@@ -21,6 +21,9 @@ public class Product
     public int ReorderLevel { get; set; }
     public string ImageKey { get; set; } = "product";
     public bool IsLowStock => StockLevel <= ReorderLevel;
+    public string DropdownLabel => Name + " - Stock: " + StockLevel;
+
+    public override string ToString() => Name;
 }
 
 public class Customer
