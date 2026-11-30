@@ -1,0 +1,313 @@
+using System;
+using System.Collections.Generic;
+using System.Data;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using Microsoft.Data.Sqlite;
+
+namespace NexaMartPOS;
+
+public static class Database
+{
+    private static readonly string DataDirectory = Path.Combine(AppContext.BaseDirectory, "Data");
+    public static string DatabasePath { get; } = Path.Combine(DataDirectory, "nexamart.db");
+    public static string ConnectionString => $"Data Source={DatabasePath};Foreign Keys=True;Pooling=True;";
+
+    public static SqliteConnection Open()
+    {
+        SqliteConnection connection = new SqliteConnection(ConnectionString);
+        connection.Open();
+        return connection;
+    }
+
+    public static void Initialize()
+    {
+        Directory.CreateDirectory(DataDirectory);
+        using SqliteConnection connection = Open();
+
+        using Stream stream = Assembly.GetExecutingAssembly()
+            .GetManifestResourceStream("NexaMartPOS.schema.sql");
+        if (stream == null) throw new InvalidOperationException("Embedded schema.sql was not found.");
+
+        using StreamReader reader = new StreamReader(stream);
+        using (SqliteCommand command = connection.CreateCommand())
+        {
+            command.CommandText = reader.ReadToEnd();
+            command.ExecuteNonQuery();
+        }
+
+        SeedIfEmpty(connection);
+    }
+
+    public static DataTable Query(string sql, Action<SqliteCommand> bind = null)
+    {
+        using SqliteConnection connection = Open();
+        using SqliteCommand command = connection.CreateCommand();
+        command.CommandText = sql;
+        bind?.Invoke(command);
+        using SqliteDataReader reader = command.ExecuteReader();
+        DataTable table = new DataTable();
+        table.Load(reader);
+        return table;
+    }
+
+    public static object Scalar(string sql, Action<SqliteCommand> bind = null)
+    {
+        using SqliteConnection connection = Open();
+        using SqliteCommand command = connection.CreateCommand();
+        command.CommandText = sql;
+        bind?.Invoke(command);
+        return command.ExecuteScalar();
+    }
+
+    public static int Execute(string sql, Action<SqliteCommand> bind = null)
+    {
+        using SqliteConnection connection = Open();
+        using SqliteCommand command = connection.CreateCommand();
+        command.CommandText = sql;
+        bind?.Invoke(command);
+        return command.ExecuteNonQuery();
+    }
+
+    public static List<Product> GetProducts(string search = "", int categoryId = 0)
+    {
+        string sql = @"SELECT p.*, c.Name AS CategoryName FROM Products p
+                       JOIN Categories c ON c.Id = p.CategoryId
+                       WHERE (@search = '' OR p.Name LIKE '%' || @search || '%' OR p.Sku LIKE '%' || @search || '%')
+                         AND (@category = 0 OR p.CategoryId = @category)
+                       ORDER BY p.Name";
+        DataTable table = Query(sql, c =>
+        {
+            c.Parameters.AddWithValue("@search", search ?? "");
+            c.Parameters.AddWithValue("@category", categoryId);
+        });
+        return table.AsEnumerable().Select(row => new Product
+        {
+            Id = row.Field<long>("Id").ToString().ToInt(),
+            Name = row.Field<string>("Name"),
+            Sku = row.Field<string>("Sku"),
+            CategoryId = row.Field<long>("CategoryId").ToString().ToInt(),
+            CategoryName = row.Field<string>("CategoryName"),
+            Price = Convert.ToDecimal(row.Field<double>("Price")),
+            Cost = Convert.ToDecimal(row.Field<double>("Cost")),
+            StockLevel = row.Field<long>("StockLevel").ToString().ToInt(),
+            ReorderLevel = row.Field<long>("ReorderLevel").ToString().ToInt(),
+            ImageKey = row.Field<string>("ImageKey")
+        }).ToList();
+    }
+
+    public static List<Customer> GetCustomers(string search = "")
+    {
+        string sql = @"SELECT c.*, IFNULL(SUM(s.Total), 0) AS TotalSpend
+                       FROM Customers c LEFT JOIN Sales s ON s.CustomerId = c.Id
+                       WHERE (@search = '' OR c.Name LIKE '%' || @search || '%' OR c.Phone LIKE '%' || @search || '%')
+                       GROUP BY c.Id ORDER BY c.Name";
+        DataTable table = Query(sql, c => c.Parameters.AddWithValue("@search", search ?? ""));
+        return table.AsEnumerable().Select(row => new Customer
+        {
+            Id = row.Field<long>("Id").ToString().ToInt(),
+            Name = row.Field<string>("Name"),
+            Phone = row.Field<string>("Phone"),
+            Email = row.Field<string>("Email"),
+            CreatedAt = row.Field<string>("CreatedAt"),
+            TotalSpend = Convert.ToDecimal(row.Field<double>("TotalSpend"))
+        }).ToList();
+    }
+
+    public static string NextDisplayInvoice()
+    {
+        string prefix = "INV-" + DateTime.Today.ToString("yyyyMMdd") + "-";
+        long count = Convert.ToInt64(Scalar("SELECT COUNT(*) FROM Sales WHERE InvoiceNo LIKE @prefix",
+            command => command.Parameters.AddWithValue("@prefix", prefix + "%")));
+        return $"{prefix}{(count + 1):D3}";
+    }
+
+    public static string NextInvoice(SqliteConnection connection, SqliteTransaction transaction)
+    {
+        string today = DateTime.Today.ToString("yyyyMMdd");
+        using SqliteCommand command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = "SELECT COUNT(*) FROM Sales WHERE InvoiceNo LIKE @prefix";
+        command.Parameters.AddWithValue("@prefix", "INV-" + today + "-%");
+        long sequence = Convert.ToInt64(command.ExecuteScalar()) + 1;
+        return $"INV-{today}-{sequence:D3}";
+    }
+
+    private static void SeedIfEmpty(SqliteConnection connection)
+    {
+        if (Convert.ToInt32(ExecuteOn(connection, "SELECT COUNT(*) FROM Products")) > 0) return;
+
+        using SqliteTransaction transaction = connection.BeginTransaction();
+
+        void Run(string sql, Action<SqliteCommand> bind = null)
+        {
+            using SqliteCommand command = connection.CreateCommand();
+            command.Transaction = transaction;
+            command.CommandText = sql;
+            bind?.Invoke(command);
+            command.ExecuteNonQuery();
+        }
+
+        long RunScalar(string sql, Action<SqliteCommand> bind)
+        {
+            using SqliteCommand command = connection.CreateCommand();
+            command.Transaction = transaction;
+            command.CommandText = sql;
+            bind?.Invoke(command);
+            return Convert.ToInt64(command.ExecuteScalar());
+        }
+
+        string[] categories =
+        {
+            "Beverages", "Snacks", "Groceries", "Personal Care",
+            "Household", "Stationery", "Electronics", "Fresh Produce"
+        };
+        for (int i = 0; i < categories.Length; i++)
+        {
+            int id = i + 1;
+            Run("INSERT INTO Categories(Id, Name) VALUES(@id, @name)", c =>
+            {
+                c.Parameters.AddWithValue("@id", id);
+                c.Parameters.AddWithValue("@name", categories[i]);
+            });
+        }
+
+        (string name, string sku, int category, double price, double cost, int stock, int reorder, string icon)[] products =
+        {
+            ("Coca-Cola 500ml",       "BEV-001", 1, 120,  80, 42, 10, "drink"),
+            ("Mineral Water 1L",      "BEV-002", 1,  60,  35, 55, 12, "drink"),
+            ("Fresh Orange Juice",    "BEV-003", 1, 180, 120, 20,  8, "drink"),
+            ("Chocolate Biscuits",    "SNK-001", 2,  90,  55, 35, 10, "snack"),
+            ("Potato Chips 100g",     "SNK-002", 2, 100,  60, 28,  8, "snack"),
+            ("Roasted Peanuts",       "SNK-003", 2,  80,  48, 18,  6, "snack"),
+            ("Maize Flour 2kg",       "GRC-001", 3, 240, 180, 24,  8, "grocery"),
+            ("Cooking Oil 1L",        "GRC-002", 3, 380, 290, 16,  6, "grocery"),
+            ("Brown Sugar 1kg",       "GRC-003", 3, 150, 110, 30, 10, "grocery"),
+            ("Bath Soap",             "PCR-001", 4, 110,  70, 26,  8, "care"),
+            ("Toothpaste 100g",       "PCR-002", 4, 220, 150, 14,  5, "care"),
+            ("Dish Detergent 500ml",  "HSE-001", 5, 190, 130, 12,  5, "home"),
+            ("Tissue Rolls (4 pack)", "HSE-002", 5, 260, 190, 19,  7, "home"),
+            ("A4 Exercise Book",      "STA-001", 6,  70,  40, 40, 12, "stationery"),
+            ("Ballpoint Pen (12)",    "STA-002", 6, 240, 170, 15,  6, "stationery"),
+            ("USB Flash Drive 16GB",  "ELC-001", 7, 950, 720,  9,  4, "tech"),
+            ("Pocket Calculator",     "ELC-002", 7, 650, 480,  7,  4, "tech"),
+            ("Bananas (per kg)",      "FRH-001", 8, 120,  80, 22,  8, "fresh"),
+            ("Avocados (each)",       "FRH-002", 8,  80,  50, 11,  6, "fresh")
+        };
+
+        foreach (var p in products)
+        {
+            Run(@"INSERT INTO Products(Name, Sku, CategoryId, Price, Cost, StockLevel, ReorderLevel, ImageKey)
+                  VALUES(@n, @s, @c, @p, @co, @st, @r, @i)", cmd =>
+            {
+                cmd.Parameters.AddWithValue("@n", p.name);
+                cmd.Parameters.AddWithValue("@s", p.sku);
+                cmd.Parameters.AddWithValue("@c", p.category);
+                cmd.Parameters.AddWithValue("@p", p.price);
+                cmd.Parameters.AddWithValue("@co", p.cost);
+                cmd.Parameters.AddWithValue("@st", p.stock);
+                cmd.Parameters.AddWithValue("@r", p.reorder);
+                cmd.Parameters.AddWithValue("@i", p.icon);
+            });
+        }
+
+        (string name, string phone, string email)[] customers =
+        {
+            ("Walk-in Customer", "0000000000", "walkin@nexamart.co.ke"),
+            ("Mary Wanjiku",     "0712345678", "mary.wanjiku@example.co.ke"),
+            ("Peter Otieno",     "0723456789", "peter.otieno@example.co.ke"),
+            ("Grace Akinyi",     "0734567890", "grace.akinyi@example.co.ke"),
+            ("John Kamau",       "0745678901", "john.kamau@example.co.ke")
+        };
+        foreach (var c in customers)
+        {
+            Run("INSERT INTO Customers(Name, Phone, Email, CreatedAt) VALUES(@n, @p, @e, @d)", cmd =>
+            {
+                cmd.Parameters.AddWithValue("@n", c.name);
+                cmd.Parameters.AddWithValue("@p", c.phone);
+                cmd.Parameters.AddWithValue("@e", c.email);
+                cmd.Parameters.AddWithValue("@d", DateTime.Today.AddDays(-45).ToString("yyyy-MM-dd"));
+            });
+        }
+
+        Random random = new Random(2026);
+        string[] paymentMethods = { "Cash", "M-Pesa", "Card" };
+        for (int saleNumber = 0; saleNumber < 9; saleNumber++)
+        {
+            DateTime saleDate = DateTime.Today.AddDays(-saleNumber).AddHours(9 + saleNumber % 8);
+            int customerId = 1 + saleNumber % 5;
+            int itemCount = 2 + saleNumber % 3;
+            decimal subtotal = 0;
+            List<(int id, string name, decimal price, int qty)> lines = new List<(int, string, decimal, int)>();
+
+            for (int k = 0; k < itemCount; k++)
+            {
+                int index = random.Next(products.Length);
+                int quantity = 1 + random.Next(3);
+                decimal price = Convert.ToDecimal(products[index].price);
+                lines.Add((index + 1, products[index].name, price, quantity));
+                subtotal += price * quantity;
+            }
+
+            decimal tax = Math.Round(subtotal * 0.16m, 2);
+            decimal total = subtotal + tax;
+            string invoice = $"INV-{saleDate:yyyyMMdd}-{(saleNumber + 1):D3}";
+            string payment = paymentMethods[saleNumber % paymentMethods.Length];
+
+            long saleId = RunScalar(@"INSERT INTO Sales(InvoiceNo, CustomerId, SaleDate, SubTotal, Tax, Discount, Total, PaymentMethod, Cashier)
+                                      VALUES(@inv, @cid, @date, @sub, @tax, 0, @tot, @pay, 'Admin');
+                                      SELECT last_insert_rowid();", cmd =>
+            {
+                cmd.Parameters.AddWithValue("@inv", invoice);
+                cmd.Parameters.AddWithValue("@cid", customerId);
+                cmd.Parameters.AddWithValue("@date", saleDate.ToString("yyyy-MM-dd HH:mm:ss"));
+                cmd.Parameters.AddWithValue("@sub", subtotal);
+                cmd.Parameters.AddWithValue("@tax", tax);
+                cmd.Parameters.AddWithValue("@tot", total);
+                cmd.Parameters.AddWithValue("@pay", payment);
+            });
+
+            foreach (var line in lines)
+            {
+                Run(@"INSERT INTO SaleItems(SaleId, ProductId, ProductName, UnitPrice, Quantity, LineTotal)
+                      VALUES(@sid, @pid, @name, @price, @qty, @total)", cmd =>
+                {
+                    cmd.Parameters.AddWithValue("@sid", saleId);
+                    cmd.Parameters.AddWithValue("@pid", line.id);
+                    cmd.Parameters.AddWithValue("@name", line.name);
+                    cmd.Parameters.AddWithValue("@price", line.price);
+                    cmd.Parameters.AddWithValue("@qty", line.qty);
+                    cmd.Parameters.AddWithValue("@total", line.price * line.qty);
+                });
+                Run("UPDATE Products SET StockLevel = StockLevel - @qty WHERE Id = @id", cmd =>
+                {
+                    cmd.Parameters.AddWithValue("@qty", line.qty);
+                    cmd.Parameters.AddWithValue("@id", line.id);
+                });
+                Run(@"INSERT INTO StockMovements(ProductId, Change, Reason, Reference, CreatedAt)
+                      VALUES(@pid, @change, 'Sale', @ref, @date)", cmd =>
+                {
+                    cmd.Parameters.AddWithValue("@pid", line.id);
+                    cmd.Parameters.AddWithValue("@change", -line.qty);
+                    cmd.Parameters.AddWithValue("@ref", invoice);
+                    cmd.Parameters.AddWithValue("@date", saleDate.ToString("yyyy-MM-dd HH:mm:ss"));
+                });
+            }
+        }
+
+        transaction.Commit();
+    }
+
+    private static object ExecuteOn(SqliteConnection connection, string sql)
+    {
+        using SqliteCommand command = connection.CreateCommand();
+        command.CommandText = sql;
+        return command.ExecuteScalar();
+    }
+}
+
+internal static class IntExtensions
+{
+    public static int ToInt(this string value) => Convert.ToInt32(value);
+}
