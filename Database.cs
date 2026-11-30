@@ -82,7 +82,37 @@ public static class Database
             c.Parameters.AddWithValue("@search", search ?? "");
             c.Parameters.AddWithValue("@category", categoryId);
         });
-        return table.AsEnumerable().Select(row => new Product
+        return table.AsEnumerable().Select(MapProduct).ToList();
+    }
+
+    public static List<Category> GetCategories()
+    {
+        return Query("SELECT Id, Name FROM Categories ORDER BY Name")
+            .AsEnumerable()
+            .Select(row => new Category
+            {
+                Id = row.Field<long>("Id").ToString().ToInt(),
+                Name = row.Field<string>("Name")
+            })
+            .ToList();
+    }
+
+    public static List<Product> GetQuickItems(int count = 6)
+    {
+        string sql = @"SELECT p.*, c.Name AS CategoryName FROM Products p
+                       JOIN Categories c ON c.Id = p.CategoryId
+                       WHERE p.StockLevel > 0
+                       ORDER BY (SELECT COUNT(1) FROM SaleItems si WHERE si.ProductId = p.Id) DESC, p.Name
+                       LIMIT @count";
+        return Query(sql, command => command.Parameters.AddWithValue("@count", count))
+            .AsEnumerable()
+            .Select(MapProduct)
+            .ToList();
+    }
+
+    private static Product MapProduct(DataRow row)
+    {
+        return new Product
         {
             Id = row.Field<long>("Id").ToString().ToInt(),
             Name = row.Field<string>("Name"),
@@ -94,7 +124,7 @@ public static class Database
             StockLevel = row.Field<long>("StockLevel").ToString().ToInt(),
             ReorderLevel = row.Field<long>("ReorderLevel").ToString().ToInt(),
             ImageKey = row.Field<string>("ImageKey")
-        }).ToList();
+        };
     }
 
     public static Product GetProductBySku(string sku)
