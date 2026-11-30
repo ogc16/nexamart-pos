@@ -11,6 +11,7 @@ A small shop needs to (1) calculate sales and VAT correctly, (2) know when stock
 - **MDI workspace** with 7 child forms: Dashboard, Products & Inventory, Point of Sale, Customers, Sales History, Report Center and Receive Stock.
 - **Atomic sales processing** — `Sales`, `SaleItems`, `StockMovements` and guarded stock updates commit together or roll back together.
 - **Stock control** — low-stock highlighting, reorder levels, and supplier receipt transactions.
+- **Supermarket-style checkout** — scan-first search box, category chips, one-tap favourite tiles, +/- quantity steppers, live cart count, and a large green `COMPLETE SALE` button (F2, with F3 to refocus the scanner).
 - **Usability** — MenuStrip, ToolStrip, ContextMenuStrip, keyboard shortcuts, status bar, consistent navy/teal theme, generated ImageList icons, validation and clear feedback.
 - **Relational SQLite database** — 6 tables with foreign keys, CHECK constraints and indexes; created and seeded automatically on first run.
 - **Reports** — sales by payment method, daily sales, top customers, top sellers, low stock and stock value by category.
@@ -26,7 +27,7 @@ Captured from the running application (`NexaMartPOS.exe --capture=Screenshots`).
 | --- | --- |
 | ![Dashboard](Screenshots/01_dashboard.png) | ![Products](Screenshots/02_products.png) |
 
-| Point of Sale (cart + VAT + payment) | Customers |
+| Point of Sale (scan, quick tiles, cart, VAT, pay) | Customers |
 | --- | --- |
 | ![Point of Sale](Screenshots/03_pos.png) | ![Customers](Screenshots/04_customers.png) |
 
@@ -268,7 +269,7 @@ dotnet run -- --qrselftest
 
 ## Distribution
 
-Download `NexaMartPOS_v1.1_win-x64.zip` from the [Releases](../../releases) page, extract it and run `NexaMartPOS.exe`. It is a self-contained single-file build (`publish/win-x64/NexaMartPOS.exe`) — no .NET install or separate SQLite DLLs are required. On first launch it creates its own `Data/nexamart.db` next to the exe.
+Download `NexaMartPOS_v1.2_win-x64.zip` from the [Releases](../../releases) page, extract it and run `NexaMartPOS.exe`. It is a self-contained single-file build (`publish/win-x64/NexaMartPOS.exe`) — no .NET install or separate SQLite DLLs are required. On first launch it creates its own `Data/nexamart.db` next to the exe.
 
 ## Project layout
 

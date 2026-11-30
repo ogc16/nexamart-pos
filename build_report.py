@@ -221,7 +221,7 @@ coverage = [
     ],
     [
         "e) Look and feel / usability",
-        "Segoe UI typography, navy/teal palette, generated icons, docked panels, colour-coded low stock, shortcuts, validation and status bar.",
+        "Segoe UI typography, navy/teal palette, generated icons, docked panels, supermarket-style scan/quick-tile checkout, colour-coded low stock, shortcuts and validation.",
         "Theme.cs and all screenshots",
     ],
     [
@@ -324,6 +324,13 @@ decisions = [
         "checked without exposing customer details. GDI+ rows are copied without stride padding before "
         "ZXing decodes them, which was verified by an encode/decode self-test.",
     ),
+    (
+        "15. Supermarket-style usability",
+        "The Point of Sale was tuned for a cashier standing at a counter: the scan box is focused on open, "
+        "category chips and six top-selling tiles reduce browsing, +/- buttons avoid keyboard entry errors, "
+        "the cart count and total are always visible, and F2/F3 map to pay and re-scan. The existing navy/teal "
+        "identity was kept; only spacing, control size and action hierarchy changed.",
+    ),
 ]
 for title, text in decisions:
     story.append(para(title, heading2))
@@ -336,7 +343,7 @@ children = [
     ["Child form", "Purpose", "Key controls"],
     ["DashboardForm", "KPI cards, 7-day bar chart, recent sales, quick actions", "GDI+ chart, ListView, FlowLayoutPanel"],
     ["ProductsForm", "Browse/filter/add/edit/delete products and see low stock", "TreeView, ListView, ImageList, ToolStrip, ContextMenuStrip"],
-    ["POSForm", "Create a sale: cart, discount, VAT, payment, QR scan and QR receipt", "ListView, DataGridView, ComboBox, NumericUpDown, scan TextBox"],
+    ["POSForm", "Create a sale: scan/quick tiles, category filters, stepper cart, discount, VAT, payment and QR receipt", "FlowLayoutPanel, ListView, DataGridView, ComboBox, NumericUpDown, buttons"],
     ["CustomersForm", "Maintain customers and view their purchase history", "DataGridView, ListView, AutoScroll panel"],
     ["TransactionsForm", "Filter and inspect past sales and line items", "DateTimePicker, ListView, split view"],
     ["ReportsForm", "Six SQL reports selected from a tree", "TreeView, ImageList, DataGridView"],
@@ -381,7 +388,7 @@ story.append(
 captions = {
     "01_dashboard.png": "Screenshot 1 - MDI parent with Dashboard: menu, toolbar, status bar, KPI cards, 7-day chart and recent sales.",
     "02_products.png": "Screenshot 2 - Products: category TreeView, searched ListView with ImageList icons and low-stock highlighting.",
-    "03_pos.png": "Screenshot 3 - Point of Sale: product browser, editable cart, discount/VAT/total panel and transaction buttons.",
+    "03_pos.png": "Screenshot 3 - Point of Sale: scan-first search, category chips, quick tiles, stepper cart, discount/VAT/total panel and large pay button.",
     "04_customers.png": "Screenshot 4 - Customers: DataGridView with lifetime spend and a scrollable purchase-history pane.",
     "05_transactions.png": "Screenshot 5 - Sales History: date filter, transaction list, line items and receipt action.",
     "06_reports.png": "Screenshot 6 - Report Center: TreeView navigation driving a SQL report in a DataGridView.",
@@ -409,7 +416,7 @@ story.append(
         "launch in bin/Debug/net10.0-windows/Data/nexamart.db. To reproduce the screenshots, run: "
         "NexaMartPOS.exe --capture=Screenshots. Run NexaMartPOS.exe --qrselftest to check that item and "
         "receipt QR payloads survive encoding and decoding. For distribution, a self-contained single-file "
-        "build is provided at publish/win-x64/NexaMartPOS.exe (also zipped as NexaMartPOS_v1.1_win-x64.zip); "
+        "build is provided at publish/win-x64/NexaMartPOS.exe (also zipped as NexaMartPOS_v1.2_win-x64.zip); "
         "it needs no .NET installation and creates its database on first run."
     )
 )

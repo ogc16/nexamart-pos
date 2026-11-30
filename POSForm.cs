@@ -14,17 +14,43 @@ public sealed class POSForm : Form
 {
     private readonly List<CartLine> _cart = new List<CartLine>();
     private readonly ListView _products = Theme.CreateListView();
-    private readonly TextBox _productSearch = new TextBox { Font = Theme.UiFont, Dock = DockStyle.Fill };
     private readonly TextBox _scanInput = new TextBox
     {
-        Font = Theme.UiFont,
-        PlaceholderText = "Scan QR or type SKU, press Enter..."
+        Font = Theme.TouchFont,
+        PlaceholderText = "Scan QR / search name or SKU...  (Enter to add)"
+    };
+    private readonly FlowLayoutPanel _categoryStrip = new FlowLayoutPanel
+    {
+        Dock = DockStyle.Top,
+        Height = 42,
+        FlowDirection = FlowDirection.LeftToRight,
+        WrapContents = false,
+        AutoScroll = true,
+        BackColor = Color.White,
+        Padding = new Padding(12, 5, 12, 5)
+    };
+    private readonly FlowLayoutPanel _quickStrip = new FlowLayoutPanel
+    {
+        Dock = DockStyle.Top,
+        Height = 78,
+        FlowDirection = FlowDirection.LeftToRight,
+        WrapContents = false,
+        AutoScroll = true,
+        BackColor = Theme.SurfaceTint,
+        Padding = new Padding(12, 6, 12, 6)
     };
     private readonly Label _scanFeedback = new Label
     {
         Text = "Scanner ready",
-        Font = Theme.SmallFont,
+        Font = new Font("Segoe UI", 9F, FontStyle.Bold),
         ForeColor = Theme.Muted,
+        AutoSize = true
+    };
+    private readonly Label _cartStatus = new Label
+    {
+        Text = "Cart is empty",
+        Font = Theme.TouchFont,
+        ForeColor = Theme.Primary,
         AutoSize = true
     };
     private readonly DataGridView _cartGrid = new DataGridView();
@@ -35,18 +61,24 @@ public sealed class POSForm : Form
     private readonly Label _subtotalValue = ValueLabel();
     private readonly Label _discountValue = ValueLabel();
     private readonly Label _taxValue = ValueLabel();
-    private readonly Label _totalValue = new Label { Font = Theme.NumberFont, ForeColor = Theme.Accent, AutoSize = true, Text = "KSh 0.00" };
+    private readonly Label _totalValue = new Label { Font = Theme.TotalFont, ForeColor = Theme.Success, AutoSize = true, Text = "KSh 0.00" };
     private bool _refreshing;
+    private int _categoryFilter;
+    private string _searchTerm = string.Empty;
 
     public POSForm()
     {
         Text = "Point of Sale - New Transaction";
         BackColor = Theme.Background;
         Font = Theme.UiFont;
+        KeyPreview = true;
         BuildInterface();
         LoadCustomers();
+        LoadCategories();
+        LoadQuickItems();
         LoadProducts();
         RefreshCart();
+        ActiveControl = _scanInput;
     }
 
     private static Label ValueLabel()
@@ -56,6 +88,26 @@ public sealed class POSForm : Form
 
     private void BuildInterface()
     {
+        KeyDown += (s, e) =>
+        {
+            if (e.KeyCode == Keys.F2)
+            {
+                e.Handled = true;
+                CompleteSale(this, EventArgs.Empty);
+            }
+            else if (e.KeyCode == Keys.F3)
+            {
+                e.Handled = true;
+                _scanInput.Focus();
+                _scanInput.SelectAll();
+            }
+            else if (e.KeyCode == Keys.Delete && _cartGrid.Focused && !_cartGrid.IsCurrentCellInEditMode)
+            {
+                e.Handled = true;
+                RemoveSelected();
+            }
+        };
+
         Panel header = new Panel { Dock = DockStyle.Top, Height = 76, Padding = new Padding(20, 14, 0, 0) };
         header.Paint += (sender, e) =>
         {
@@ -69,7 +121,7 @@ public sealed class POSForm : Form
         _invoiceLabel.Text = $"INV-{DateTime.Today:yyyyMMdd}-{(todayCount + 1):D3}";
         Label invoiceCaption = new Label { Text = "INVOICE", ForeColor = Color.FromArgb(190, 218, 238), Font = Theme.SmallFont, Location = new Point(20, 12), AutoSize = true };
         _invoiceLabel.Location = new Point(20, 31);
-        Label cashier = new Label { Text = "Cashier: Admin   |   " + DateTime.Now.ToString("dd MMM yyyy"), ForeColor = Color.FromArgb(205, 228, 245), Font = Theme.UiFont, Location = new Point(430, 38), AutoSize = true };
+        Label cashier = new Label { Text = "Cashier: Admin   |   " + DateTime.Now.ToString("dd MMM yyyy") + "   |   F3 scan   F2 pay", ForeColor = Color.FromArgb(205, 228, 245), Font = Theme.UiFont, Location = new Point(430, 38), AutoSize = true };
         header.Controls.AddRange(new Control[] { invoiceCaption, _invoiceLabel, cashier });
         Controls.Add(header);
 
@@ -90,22 +142,21 @@ public sealed class POSForm : Form
         {
             Dock = DockStyle.Fill,
             Orientation = Orientation.Vertical,
-            SplitterDistance = 480,
+            SplitterDistance = 560,
             BackColor = Theme.Border
         };
         split.Panel1.BackColor = Color.White;
         split.Panel2.BackColor = Theme.Background;
 
-        Panel scanPanel = new Panel
+        Panel findPanel = new Panel
         {
             Dock = DockStyle.Top,
-            Height = 78,
-            BackColor = Color.FromArgb(244, 249, 253),
-            Padding = new Padding(14, 8, 14, 8)
+            Height = 68,
+            BackColor = Theme.SurfaceTint,
+            Padding = new Padding(14, 12, 14, 8)
         };
-        Label scanLabel = new Label { Text = "QR Scan", Font = Theme.SmallFont, ForeColor = Theme.Muted, Location = new Point(14, 12), AutoSize = true };
-        _scanInput.Location = new Point(76, 8);
-        _scanInput.Size = new Size(300, 30);
+        _scanInput.Location = new Point(14, 10);
+        _scanInput.Size = new Size(300, 36);
         _scanInput.KeyDown += (s, e) =>
         {
             if (e.KeyCode != Keys.Enter) return;
@@ -113,75 +164,145 @@ public sealed class POSForm : Form
             e.SuppressKeyPress = true;
             ProcessScan(_scanInput.Text);
         };
-        _scanFeedback.Location = new Point(14, 46);
-        Button decodeImage = Theme.ActionButton("From Image", "search");
-        decodeImage.Location = new Point(238, 40);
+        _scanInput.TextChanged += (s, e) =>
+        {
+            _searchTerm = _scanInput.Text.Trim();
+            if (!_searchTerm.StartsWith("NEXAMART:", StringComparison.OrdinalIgnoreCase))
+                LoadProducts();
+        };
+        _scanFeedback.Location = new Point(14, 49);
+        Button decodeImage = Theme.ActionButton("Scan Image", "search");
+        decodeImage.Location = new Point(322, 11);
         decodeImage.Click += (s, e) => ScanFromImage();
         Button itemQr = Theme.ActionButton("Item QR", "product");
-        itemQr.Location = new Point(356, 40);
+        itemQr.Location = new Point(450, 11);
         itemQr.Click += (s, e) => ShowItemQr();
-        scanPanel.Controls.AddRange(new Control[] { scanLabel, _scanInput, _scanFeedback, decodeImage, itemQr });
-        split.Panel1.Controls.Add(scanPanel);
+        findPanel.Controls.AddRange(new Control[] { _scanInput, _scanFeedback, decodeImage, itemQr });
+        split.Panel1.Controls.Add(findPanel);
 
-        Panel searchPanel = new Panel { Dock = DockStyle.Top, Height = 56, BackColor = Color.White, Padding = new Padding(14, 13, 14, 13) };
-        _productSearch.Location = new Point(14, 13);
-        _productSearch.Size = new Size(440, 30);
-        _productSearch.PlaceholderText = "Search product name or SKU...";
-        _productSearch.TextChanged += (s, e) => LoadProducts();
-        searchPanel.Controls.Add(_productSearch);
-        split.Panel1.Controls.Add(searchPanel);
+        split.Panel1.Controls.Add(_categoryStrip);
+        split.Panel1.Controls.Add(_quickStrip);
 
         _products.Dock = DockStyle.Fill;
         _products.BackColor = Color.White;
-        _products.Columns.Add("Product", 210);
-        _products.Columns.Add("Price", 100, HorizontalAlignment.Right);
-        _products.Columns.Add("Stock", 70, HorizontalAlignment.Right);
-        _products.Columns.Add("Category", 130);
+        _products.Font = new Font("Segoe UI", 10F);
+        _products.Columns.Add("Product", 220);
+        _products.Columns.Add("Price", 90, HorizontalAlignment.Right);
+        _products.Columns.Add("Stock", 60, HorizontalAlignment.Right);
+        _products.Columns.Add("Category", 150);
         _products.DoubleClick += (s, e) => AddSelectedProduct();
         split.Panel1.Controls.Add(_products);
 
         Button addButton = Theme.ActionButton("Add selected product to cart", "add", true);
         addButton.Dock = DockStyle.Bottom;
-        addButton.Height = 44;
+        addButton.Height = 48;
+        addButton.Font = Theme.TouchFont;
         addButton.FlatAppearance.BorderSize = 0;
         addButton.Click += (s, e) => AddSelectedProduct();
         split.Panel1.Controls.Add(addButton);
 
+        Panel cartBanner = new Panel
+        {
+            Dock = DockStyle.Top,
+            Height = 46,
+            BackColor = Theme.PrimarySoft,
+            Padding = new Padding(14, 10, 14, 8)
+        };
+        Label cartTitle = new Label
+        {
+            Text = "CURRENT SALE",
+            Font = Theme.TouchFont,
+            ForeColor = Theme.Primary,
+            Location = new Point(14, 11),
+            AutoSize = true
+        };
+        _cartStatus.Location = new Point(170, 12);
+        cartBanner.Controls.AddRange(new Control[] { cartTitle, _cartStatus });
+        split.Panel2.Controls.Add(cartBanner);
+
         _cartGrid.Dock = DockStyle.Fill;
         Theme.StyleGrid(_cartGrid);
         _cartGrid.ReadOnly = false;
-        _cartGrid.AllowUserToAddRows = false;
-        _cartGrid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Product", Width = 210, ReadOnly = true });
-        _cartGrid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Qty", Width = 60, ReadOnly = false });
-        _cartGrid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Unit Price", Width = 110, ReadOnly = true, DefaultCellStyle = new DataGridViewCellStyle { Alignment = DataGridViewContentAlignment.MiddleRight } });
-        _cartGrid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Line Total", Width = 110, ReadOnly = true, DefaultCellStyle = new DataGridViewCellStyle { Alignment = DataGridViewContentAlignment.MiddleRight } });
+        _cartGrid.Font = new Font("Segoe UI", 10F);
+        _cartGrid.RowTemplate.Height = 36;
+        _cartGrid.ColumnHeadersHeight = 36;
+        _cartGrid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Product", Width = 190, ReadOnly = true });
+        _cartGrid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Qty", Width = 50, ReadOnly = false });
+        _cartGrid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Price", Width = 90, ReadOnly = true, DefaultCellStyle = new DataGridViewCellStyle { Alignment = DataGridViewContentAlignment.MiddleRight } });
+        _cartGrid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Total", Width = 100, ReadOnly = true, DefaultCellStyle = new DataGridViewCellStyle { Alignment = DataGridViewContentAlignment.MiddleRight } });
+
+        DataGridViewButtonColumn minus = new DataGridViewButtonColumn
+        {
+            HeaderText = "",
+            Text = "-",
+            UseColumnTextForButtonValue = true,
+            Width = 38,
+            FlatStyle = FlatStyle.Flat
+        };
+        minus.DefaultCellStyle.ForeColor = Theme.Danger;
+        minus.DefaultCellStyle.Font = new Font("Segoe UI", 12F, FontStyle.Bold);
+        DataGridViewButtonColumn plus = new DataGridViewButtonColumn
+        {
+            HeaderText = "",
+            Text = "+",
+            UseColumnTextForButtonValue = true,
+            Width = 38,
+            FlatStyle = FlatStyle.Flat
+        };
+        plus.DefaultCellStyle.ForeColor = Theme.Success;
+        plus.DefaultCellStyle.Font = new Font("Segoe UI", 12F, FontStyle.Bold);
+        _cartGrid.Columns.Add(minus);
+        _cartGrid.Columns.Add(plus);
+
         _cartGrid.CellValueChanged += CartCellChanged;
+        _cartGrid.CellClick += CartCellClicked;
         split.Panel2.Controls.Add(_cartGrid);
 
-        Panel totals = new Panel { Dock = DockStyle.Bottom, Height = 150, BackColor = Color.White, Padding = new Padding(18, 12, 18, 8) };
-        AddTotalRow(totals, "Subtotal", _subtotalValue, 10);
-        AddTotalRow(totals, "Discount", _discountValue, 36);
-        AddTotalRow(totals, "VAT (16%)", _taxValue, 62);
-        Label discountLabel = new Label { Text = "Discount (KSh)", Font = Theme.SmallFont, ForeColor = Theme.Muted, Location = new Point(300, 36), AutoSize = true };
-        _discount.Location = new Point(400, 31);
-        _discount.Size = new Size(110, 28);
+        Panel totals = new Panel { Dock = DockStyle.Bottom, Height = 176, BackColor = Color.White, Padding = new Padding(16, 10, 16, 8) };
+        AddTotalRow(totals, "Subtotal", _subtotalValue, 8);
+        AddTotalRow(totals, "Discount", _discountValue, 32);
+        AddTotalRow(totals, "VAT (16%)", _taxValue, 56);
+        Label discountLabel = new Label { Text = "Discount (KSh)", Font = Theme.SmallFont, ForeColor = Theme.Muted, Location = new Point(250, 35), AutoSize = true };
+        _discount.Location = new Point(340, 30);
+        _discount.Size = new Size(100, 28);
         _discount.ValueChanged += (s, e) => RefreshCart();
-        totals.Controls.AddRange(new Control[] { discountLabel, _discount });
 
-        Label totalLabel = new Label { Text = "TOTAL", Font = new Font("Segoe UI", 11F, FontStyle.Bold), ForeColor = Theme.Primary, Location = new Point(10, 96), AutoSize = true };
-        _totalValue.Location = new Point(300, 88);
-        totals.Controls.AddRange(new Control[] { totalLabel, _totalValue });
+        Panel totalCard = new Panel
+        {
+            Location = new Point(12, 88),
+            Size = new Size(430, 74),
+            BackColor = Theme.SuccessSoft
+        };
+        Label totalLabel = new Label
+        {
+            Text = "TOTAL TO PAY",
+            Font = Theme.SmallFont,
+            ForeColor = Theme.Success,
+            Location = new Point(14, 8),
+            AutoSize = true
+        };
+        _totalValue.Location = new Point(14, 28);
+        totalCard.Controls.AddRange(new Control[] { totalLabel, _totalValue });
+
+        totals.Controls.AddRange(new Control[] { discountLabel, _discount, totalCard });
         split.Panel2.Controls.Add(totals);
 
-        Panel buttons = new Panel { Dock = DockStyle.Bottom, Height = 54, BackColor = Color.White, Padding = new Padding(14, 9, 0, 0) };
-        Button remove = Theme.ActionButton("Remove Item", "delete");
+        Panel buttons = new Panel { Dock = DockStyle.Bottom, Height = 112, BackColor = Color.White, Padding = new Padding(14, 8, 14, 8) };
+        Button remove = Theme.ActionButton("Remove", "delete");
         remove.Location = new Point(14, 8);
         remove.Click += (s, e) => RemoveSelected();
-        Button clear = Theme.ActionButton("Clear Cart", "restock");
-        clear.Location = new Point(136, 8);
-        clear.Click += (s, e) => { _cart.Clear(); RefreshCart(); };
-        Button complete = Theme.ActionButton("Complete Sale", "sale", true);
-        complete.Location = new Point(258, 8);
+        Button clear = Theme.ActionButton("Clear", "restock");
+        clear.Location = new Point(132, 8);
+        clear.Click += (s, e) =>
+        {
+            _cart.Clear();
+            RefreshCart();
+            SetScanFeedback("Cart cleared", Theme.Muted);
+        };
+        Button complete = Theme.PayButton("COMPLETE SALE  (F2)");
+        complete.Location = new Point(14, 48);
+        complete.Size = new Size(430, 56);
+        complete.AutoSize = false;
         complete.Click += CompleteSale;
         buttons.Controls.AddRange(new Control[] { remove, clear, complete });
         split.Panel2.Controls.Add(buttons);
@@ -203,10 +324,50 @@ public sealed class POSForm : Form
         if (_customer.Items.Count > 0) _customer.SelectedIndex = 0;
     }
 
+    private void LoadCategories()
+    {
+        _categoryStrip.Controls.Clear();
+        Button all = Theme.ChipButton("All items", _categoryFilter == 0);
+        all.Click += (s, e) => SelectCategory(0);
+        _categoryStrip.Controls.Add(all);
+        foreach (Category category in Database.GetCategories())
+        {
+            Button chip = Theme.ChipButton(category.Name, _categoryFilter == category.Id);
+            int id = category.Id;
+            chip.Click += (s, e) => SelectCategory(id);
+            _categoryStrip.Controls.Add(chip);
+        }
+    }
+
+    private void SelectCategory(int categoryId)
+    {
+        _categoryFilter = categoryId;
+        LoadCategories();
+        LoadProducts();
+    }
+
+    private void LoadQuickItems()
+    {
+        _quickStrip.Controls.Clear();
+        foreach (Product product in Database.GetQuickItems())
+        {
+            Button tile = Theme.TileButton(Truncate(product.Name, 18), Theme.Money(product.Price));
+            tile.Enabled = product.StockLevel > 0;
+            tile.Tag = product;
+            tile.Click += (s, e) => AddProductToCart((Product)((Button)s).Tag);
+            _quickStrip.Controls.Add(tile);
+        }
+    }
+
+    private static string Truncate(string value, int length)
+    {
+        return value.Length <= length ? value : value.Substring(0, length - 1) + ".";
+    }
+
     private void LoadProducts()
     {
         _products.Items.Clear();
-        foreach (Product product in Database.GetProducts(_productSearch.Text.Trim()))
+        foreach (Product product in Database.GetProducts(_searchTerm, _categoryFilter))
         {
             ListViewItem item = new ListViewItem(product.Name, product.ImageKey) { Tag = product };
             item.SubItems.Add(Theme.Money(product.Price));
@@ -272,17 +433,39 @@ public sealed class POSForm : Form
 
     private void ProcessScan(string payload)
     {
-        string sku = QrService.SkuFromPayload(payload);
-        if (string.IsNullOrWhiteSpace(sku))
+        string raw = payload.Trim();
+        if (string.IsNullOrWhiteSpace(raw))
         {
             SetScanFeedback("Scan was empty.", Theme.Danger);
             return;
         }
 
-        Product product = Database.GetProductBySku(sku);
+        string sku = QrService.SkuFromPayload(raw);
+        Product product = string.IsNullOrWhiteSpace(sku) ? null : Database.GetProductBySku(sku);
+
         if (product == null)
         {
-            SetScanFeedback("No product found for " + sku + ".", Theme.Danger);
+            string term = raw.StartsWith("NEXAMART:", StringComparison.OrdinalIgnoreCase) ? sku : raw;
+            List<Product> matches = Database.GetProducts(term, 0);
+            if (matches.Count == 1)
+            {
+                product = matches[0];
+            }
+            else if (matches.Count > 1)
+            {
+                _categoryFilter = 0;
+                _scanInput.Clear();
+                _searchTerm = term;
+                LoadCategories();
+                LoadProducts();
+                SetScanFeedback(matches.Count + " matches shown - choose one below.", Theme.Primary);
+                return;
+            }
+        }
+
+        if (product == null)
+        {
+            SetScanFeedback("No product found for " + raw + ".", Theme.Danger);
             _scanInput.Clear();
             _scanInput.Focus();
             return;
@@ -363,6 +546,36 @@ public sealed class POSForm : Form
         RefreshCart();
     }
 
+    private void CartCellClicked(object sender, DataGridViewCellEventArgs e)
+    {
+        if (e.RowIndex < 0 || e.RowIndex >= _cart.Count) return;
+        if (e.ColumnIndex == 4) ChangeQuantity(e.RowIndex, -1);
+        else if (e.ColumnIndex == 5) ChangeQuantity(e.RowIndex, 1);
+    }
+
+    private void ChangeQuantity(int row, int delta)
+    {
+        CartLine line = _cart[row];
+        int next = line.Quantity + delta;
+        if (next < 1)
+        {
+            _cart.RemoveAt(row);
+            SetScanFeedback("Removed " + line.ProductName, Theme.Muted);
+        }
+        else
+        {
+            Product product = Database.GetProducts().FirstOrDefault(p => p.Id == line.ProductId);
+            if (product != null && next > product.StockLevel)
+            {
+                SetScanFeedback("Only " + product.StockLevel + " left in stock", Theme.Danger);
+                return;
+            }
+            line.Quantity = next;
+            SetScanFeedback(line.ProductName + " x" + next, Theme.Primary);
+        }
+        RefreshCart();
+    }
+
     private void RefreshCart()
     {
         _refreshing = true;
@@ -383,6 +596,10 @@ public sealed class POSForm : Form
         _discountValue.Text = Theme.Money(discount);
         _taxValue.Text = Theme.Money(tax);
         _totalValue.Text = Theme.Money(taxable + tax);
+
+        int units = _cart.Sum(line => line.Quantity);
+        _cartStatus.Text = units == 0 ? "Cart is empty" : units + " item(s) in cart";
+        _cartStatus.ForeColor = units == 0 ? Theme.Muted : Theme.Primary;
     }
 
     private void CompleteSale(object sender, EventArgs e)
@@ -476,6 +693,9 @@ public sealed class POSForm : Form
             _invoiceLabel.Text = Database.NextDisplayInvoice();
             RefreshCart();
             LoadProducts();
+            LoadQuickItems();
+            SetScanFeedback("Sale saved - ready for the next customer", Theme.Success);
+            _scanInput.Focus();
 
             MessageBox.Show("Sale completed successfully.\nInvoice: " + invoice + "\nTotal: " + Theme.Money(total),
                 "Transaction Saved", MessageBoxButtons.OK, MessageBoxIcon.Information);
