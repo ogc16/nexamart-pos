@@ -432,9 +432,9 @@ public static class Theme
         };
     }
 
-    public static string Money(decimal value) => "KSh " + value.ToString("N2");
+    public static string Money(decimal value) => LocaleService.Money(value);
 
-    public static string Money0(decimal value) => "KSh " + value.ToString("N0");
+    public static string Money0(decimal value) => LocaleService.Money0(value);
 
     public static bool DarkMode { get; private set; }
 

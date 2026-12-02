@@ -567,9 +567,9 @@ public sealed class DashboardForm : Form
         long transactionsYesterday = Convert.ToInt64(Database.Scalar(
             "SELECT COUNT(*) FROM Sales WHERE date(SaleDate) = date('now', 'localtime', '-1 day')"));
         decimal cash = Convert.ToDecimal(Database.Scalar(
-            "SELECT IFNULL(SUM(Total), 0) FROM Sales WHERE date(SaleDate) = date('now', 'localtime') AND lower(PaymentMethod) = 'cash'"));
+            "SELECT IFNULL(SUM(Amount), 0) FROM vSalePayments WHERE date(SaleDate) = date('now', 'localtime') AND upper(Method) = 'CASH'"));
         decimal mpesa = Convert.ToDecimal(Database.Scalar(
-            "SELECT IFNULL(SUM(Total), 0) FROM Sales WHERE date(SaleDate) = date('now', 'localtime') AND lower(PaymentMethod) LIKE '%pesa%'"));
+            "SELECT IFNULL(SUM(Amount), 0) FROM vSalePayments WHERE date(SaleDate) = date('now', 'localtime') AND upper(Method) LIKE '%MPESA%'"));
         long outOfStock = Convert.ToInt64(Database.Scalar("SELECT COUNT(*) FROM Products WHERE StockLevel <= 0"));
 
         _salesValue.Text = Theme.Money(today);

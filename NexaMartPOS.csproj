@@ -20,4 +20,18 @@
     <EmbeddedResource Include="schema.sql" LogicalName="NexaMartPOS.schema.sql" />
   </ItemGroup>
 
+  <!-- Keep generated/stale trees and duplicate stubs out of the WinForms build. -->
+  <ItemGroup>
+    <Compile Remove="Tests\**\*.cs" />
+    <Compile Remove="POS.App\**\*.cs" />
+    <Compile Remove="POS.Data\**\*.cs" />
+    <Compile Remove="POS.Models\**\*.cs" />
+    <Compile Remove="POS.ViewModels\**\*.cs" />
+    <Compile Remove="POS.Views\**\*.cs" />
+    <Compile Remove="ProductEditForm.cs" />
+    <Compile Remove="CustomerEditForm.cs" />
+    <Compile Remove="ItemQrForm.cs" />
+    <Compile Remove="ReceiptForm.cs" />
+  </ItemGroup>
+
 </Project>

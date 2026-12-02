@@ -38,6 +38,17 @@ public class Customer
     public override string ToString() => Name;
 }
 
+public class LoyaltyCard
+{
+    public int Id { get; set; }
+    public int CustomerId { get; set; }
+    public string Number { get; set; } = string.Empty;
+    public int Points { get; set; }
+    public decimal TotalSpent { get; set; }
+    public string CreatedAt { get; set; } = string.Empty;
+    public string UpdatedAt { get; set; } = string.Empty;
+}
+
 public class CartLine
 {
     public int ProductId { get; set; }

@@ -252,16 +252,19 @@ public sealed class CustomerEditForm : Form
 public sealed class ReceiptForm : Form
 {
     private readonly DataRow _sale;
+    private readonly long _saleId;
     private readonly string _receiptText;
     private readonly Bitmap _qr;
     private readonly Bitmap _receiptImage;
+    private Bitmap _thermalImage;
 
     public ReceiptForm(string invoice)
     {
         Text = "Receipt - " + invoice;
         ClientSize = new Size(560, 680);
         StartPosition = FormStartPosition.CenterParent;
-        FormBorderStyle = FormBorderStyle.FixedDialog;
+        FormBorderStyle = FormBorderStyle.Sizable;
+        MinimumSize = new Size(480, 540);
         BackColor = Color.White;
 
         DataTable sale = Database.Query(@"SELECT s.*, c.Name AS Customer, c.Phone AS Phone
@@ -276,9 +279,11 @@ public sealed class ReceiptForm : Form
         }
 
         _sale = sale.Rows[0];
-        _receiptText = BuildReceipt(_sale);
+        _saleId = Convert.ToInt64(_sale["Id"]);
+        _receiptText = BuildReceipt(_sale, PosSaleService.GetPaymentsForSale(_saleId));
         _qr = QrService.Encode(QrService.ReceiptPayload(_sale), 6);
         _receiptImage = QrService.ReceiptImage(_receiptText, invoice, _qr);
+        _thermalImage = QrService.ThermalReceiptImage(_receiptText, invoice, _qr);
 
         Panel top = new Panel { Dock = DockStyle.Top, Height = 250, BackColor = Color.White, Padding = new Padding(16, 12, 16, 12) };
         PictureBox picture = new PictureBox
@@ -334,7 +339,8 @@ public sealed class ReceiptForm : Form
         if (dialog.ShowDialog(this) != DialogResult.OK) return;
         try
         {
-            _receiptImage.Save(dialog.FileName, ImageFormat.Png);
+            Bitmap image = _thermalImage ?? _receiptImage;
+            image.Save(dialog.FileName, ImageFormat.Png);
             MessageBox.Show("Receipt saved as a PNG with its verification QR code.",
                 "Receipt Saved", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
@@ -347,16 +353,21 @@ public sealed class ReceiptForm : Form
 
     private void PrintReceipt(object sender, EventArgs e)
     {
-        using PrintDocument document = new PrintDocument { DocumentName = "Receipt " + _sale["InvoiceNo"] };
+        string invoice = _sale["InvoiceNo"].ToString();
+        if (_thermalImage == null)
+            _thermalImage = QrService.ThermalReceiptImage(_receiptText, invoice, _qr);
+
+        using PrintDocument document = new PrintDocument { DocumentName = "Receipt " + invoice };
+        document.DefaultPageSettings.PaperSize = new PaperSize("58mmThermal", 228, 500);
         document.PrintPage += (sender2, args) =>
         {
             RectangleF bounds = args.PageBounds;
-            float scale = Math.Min(bounds.Width / _receiptImage.Width, bounds.Height / _receiptImage.Height);
-            int width = (int)(_receiptImage.Width * scale);
-            int height = (int)(_receiptImage.Height * scale);
+            float scale = Math.Min(bounds.Width / (float)_thermalImage.Width, bounds.Height / (float)_thermalImage.Height);
+            int width = (int)(_thermalImage.Width * scale);
+            int height = (int)(_thermalImage.Height * scale);
             int x = (int)(bounds.X + (bounds.Width - width) / 2);
             int y = (int)(bounds.Y + (bounds.Height - height) / 2);
-            args.Graphics.DrawImage(_receiptImage, new Rectangle(x, y, width, height));
+            args.Graphics.DrawImage(_thermalImage, new Rectangle(x, y, width, height));
         };
         using PrintDialog dialog = new PrintDialog { Document = document };
         try
@@ -370,20 +381,44 @@ public sealed class ReceiptForm : Form
         }
     }
 
-    private static string BuildReceipt(DataRow row)
+    private static List<PaymentLine> SalePayments(DataRow row)
+    {
+        List<PaymentLine> payments = PosSaleService.GetPaymentsForSale(Convert.ToInt64(row["Id"]));
+        if (payments.Count > 0) return payments;
+
+        // Sales recorded before the Payments table existed only carry a summary.
+        return new List<PaymentLine>
+        {
+            new PaymentLine
+            {
+                Method = row["PaymentMethod"].ToString(),
+                Amount = Convert.ToDecimal(row["Total"]),
+                Tendered = Convert.ToDecimal(row["Total"]),
+                Change = 0m
+            }
+        };
+    }
+
+    private static string BuildReceipt(DataRow row, List<PaymentLine> payments)
     {
         string invoice = row["InvoiceNo"].ToString();
+        List<PaymentLine> lines = payments.Count > 0 ? payments : SalePayments(row);
+        string paymentSummary = lines.Count == 1
+            ? lines[0].Method
+            : string.Join(" + ", lines.Select(payment => payment.Method).Distinct());
+
         StringBuilder text = new StringBuilder();
         text.AppendLine("====================================================");
-        text.AppendLine("                 NEXAMART POS");
-        text.AppendLine("        Retail Sales & Inventory System");
+        text.AppendLine(LocaleService.ShopName.ToUpperInvariant() + " POS");
+        text.AppendLine("       NexaMart Retail");
         text.AppendLine("====================================================");
+        text.AppendLine("Shop      : " + LocaleService.ShopName);
+        text.AppendLine("Tax ID     : " + LocaleService.TaxId);
         text.AppendLine("Invoice   : " + invoice);
-        text.AppendLine("Date      : " + Convert.ToDateTime(row["SaleDate"]).ToString("dd MMM yyyy HH:mm"));
+        text.AppendLine("Date      : " + LocaleService.FormatDateTime(Convert.ToDateTime(row["SaleDate"])));
+        text.AppendLine("Cashier   : " + row["Cashier"]);
         text.AppendLine("Customer  : " + row["Customer"]);
         text.AppendLine("Phone     : " + row["Phone"]);
-        text.AppendLine("Cashier   : " + row["Cashier"]);
-        text.AppendLine("Payment   : " + row["PaymentMethod"]);
         text.AppendLine("----------------------------------------------------");
         text.AppendLine(string.Format("{0,-26} {1,4} {2,10} {3,11}", "ITEM", "QTY", "PRICE", "TOTAL"));
         text.AppendLine("----------------------------------------------------");
@@ -395,19 +430,31 @@ public sealed class ReceiptForm : Form
             text.AppendLine(string.Format("{0,-26} {1,4} {2,10} {3,11}",
                 Truncate(item["ProductName"].ToString(), 26),
                 item["Quantity"],
-                Convert.ToDecimal(item["UnitPrice"]).ToString("N2"),
-                Convert.ToDecimal(item["LineTotal"]).ToString("N2")));
+                Convert.ToDecimal(item["UnitPrice"]).ToString("N2", System.Globalization.CultureInfo.CurrentCulture),
+                Convert.ToDecimal(item["LineTotal"]).ToString("N2", System.Globalization.CultureInfo.CurrentCulture)));
         }
 
         text.AppendLine("----------------------------------------------------");
         text.AppendLine(string.Format("{0,41} {1,11}", "Subtotal", Convert.ToDecimal(row["SubTotal"]).ToString("N2")));
         text.AppendLine(string.Format("{0,41} {1,11}", "Discount", Convert.ToDecimal(row["Discount"]).ToString("N2")));
-        text.AppendLine(string.Format("{0,41} {1,11}", "VAT 16%", Convert.ToDecimal(row["Tax"]).ToString("N2")));
+        text.AppendLine(string.Format("{0,41} {1,11}", LocaleService.TaxLabel, Convert.ToDecimal(row["Tax"]).ToString("N2")));
         text.AppendLine("====================================================");
-        text.AppendLine(string.Format("{0,41} {1,11}", "TOTAL (KSh)", Convert.ToDecimal(row["Total"]).ToString("N2")));
+        text.AppendLine(string.Format("{0,41} {1,11}", "TOTAL", Convert.ToDecimal(row["Total"]).ToString("N2", System.Globalization.CultureInfo.CurrentCulture)));
         text.AppendLine("====================================================");
         text.AppendLine();
-        text.AppendLine("   Thank you for shopping with NexaMart.");
+        text.AppendLine("Payment   : " + paymentSummary);
+        foreach (PaymentLine payment in lines)
+        {
+            text.AppendLine(string.Format("{0,-12} {1,11} Tendered {2,11} Change {3,8}",
+                Truncate(payment.Method, 12),
+                LocaleService.Money(payment.Amount),
+                LocaleService.Money(payment.Tendered),
+                LocaleService.Money(payment.Change)));
+        }
+        text.AppendLine("Change Due: " + LocaleService.Money(lines.Sum(payment => payment.Change)));
+        text.AppendLine("====================================================");
+        text.AppendLine();
+        text.AppendLine(LocaleService.ReceiptFooter);
         text.AppendLine("   Goods sold are not returnable without receipt.");
         return text.ToString();
     }
@@ -481,6 +528,8 @@ public sealed class HelpForm : Form
         Text = "NexaMart POS - User Guide";
         ClientSize = new Size(700, 560);
         StartPosition = FormStartPosition.CenterParent;
+        FormBorderStyle = FormBorderStyle.Sizable;
+        MinimumSize = new Size(560, 460);
         BackColor = Color.White;
 
         TextBox guide = new TextBox
@@ -508,7 +557,8 @@ automatically and produces a receipt and reports.
 GETTING STARTED
 1. Dashboard    - KPI cards, 7-day sales chart and recent transactions.
 2. New Sale     - scan/search a product or tap a quick tile, use the +/- buttons
-                  to set quantity, choose customer/payment, then press F2 to pay.
+                  to set quantity, choose the customer, press F2 and take the
+                  payment (single or split). Press Hold Sale to park a ticket.
 3. Products     - add/edit products, filter by category, see low-stock rows.
 4. Receive Stock - post a supplier delivery; stock levels and movement log
                   are updated in the same transaction.
@@ -529,16 +579,45 @@ Delete  Remove selected cart line
 Alt+F4  Exit
 
 TRANSACTION SAFETY
-A sale writes the Sales header, SaleItems rows, StockMovements rows and the
-product stock update inside ONE SQLite transaction. If stock is insufficient
-or any insert fails, the transaction is rolled back so the database never
-contains a half-finished sale.
+A sale writes the Sales header, SaleItems rows, Payments rows, StockMovements
+rows and the product stock update inside ONE SQLite transaction. If stock is
+insufficient or any insert fails, the transaction is rolled back so the database
+never contains a half-finished sale.
+
+SPLIT PAYMENTS
+One sale can be paid with several methods at once (for example part cash and
+part mobile money). Open the payment step with F2, choose a method, enter the
+amount and tap ""ADD PAYMENT"". Repeat for each method, or tap ""Exact"" to enter
+the remaining balance. The receipt prints a payment breakdown and the change
+due.
+
+CHANGE DUE
+When cash is tendered above the total, the payment step calculates and displays
+the change due in a large touch-friendly typeface.
+
+HELD SALES
+A cashier can press ""Hold Sale"" to park the current ticket (in the database, not
+memory), serve the next customer and later open ""Held Sales"" to resume or delete
+it. Stock is only deducted when the resumed sale is finally completed.
+
+STOCK OVERRIDE
+Selling more units than are on the shelf is blocked during checkout. Only the
+Admin cashier may approve an override; every override is written to the
+StockOverrides audit table.
 
 DATA STORAGE
 A local SQLite relational database is created automatically on first run at:
     <application folder>\Data\nexamart.db
-Tables: Categories, Products, Customers, Sales, SaleItems, StockMovements.
+Tables: Categories, Products, Customers, Sales, SaleItems, Payments,
+StockMovements, HeldSales, HeldSaleItems, StockOverrides, Settings.
 Foreign keys and CHECK constraints are enforced by SQLite.
+
+RECEIPTS
+Every completed sale prints (or saves as PNG) a 58mm thermal receipt rendered
+through PrintDocument. It contains the shop name, tax ID, invoice, date/time,
+cashier, customer, line items, subtotal, discount, tax, total, payment
+breakdown, change due and the thank-you footer. Money and dates use the local
+locale service.
 
 TIPS
 - Double-click a product in Point of Sale to add it to the cart.

@@ -91,9 +91,56 @@ public static class QrService
             : value;
     }
 
-    public static Bitmap ReceiptImage(string receiptText, string invoice, Bitmap qr)
+    public static Bitmap ReceiptImage(string receiptText, string invoice, Bitmap qr) =>
+        ReceiptImage(receiptText, invoice, qr, 560);
+
+    /// <summary>
+    /// Renders the receipt text as a thermal receipt image. 58mm thermal paper
+    /// is roughly 220 pixels wide at 96 DPI, which keeps the printout narrow
+    /// enough for the small thermal roll used at the counter.
+    /// </summary>
+    public static Bitmap ThermalReceiptImage(string receiptText, string invoice, Bitmap qr)
     {
-        const int width = 560;
+        const int width = 220;
+        const int lineHeight = 11;
+        const int headerHeight = 150;
+        string[] lines = receiptText.Split('\n');
+        Bitmap bitmap = new Bitmap(width, headerHeight + lines.Length * lineHeight + 12);
+        using (Graphics graphics = Graphics.FromImage(bitmap))
+        {
+            graphics.Clear(Color.White);
+            graphics.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+
+            using (SolidBrush band = new SolidBrush(Theme.Primary))
+                graphics.FillRectangle(band, 0, 0, width, 46);
+            using (Font titleFont = Theme.Sans(13F, FontStyle.Bold))
+            using (SolidBrush titleBrush = new SolidBrush(Color.White))
+                graphics.DrawString(LocaleService.ShopName.ToUpperInvariant() + " POS", titleFont, titleBrush,
+                    new RectangleF(8, 13, width - 16, 18), new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center });
+            using (Font small = Theme.Sans(7.5F, FontStyle.Bold))
+            using (SolidBrush smallBrush = new SolidBrush(Color.White))
+                graphics.DrawString("Scan to verify this receipt", small, smallBrush,
+                    new RectangleF(8, 58, width - 16, 11), new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center });
+
+            int qrSize = 84;
+            graphics.DrawImage(qr, new Rectangle(8, 72, qrSize, qrSize));
+
+            using (Font mono = Theme.Sans(7.5F))
+            using (SolidBrush textBrush = new SolidBrush(Theme.Text))
+            {
+                float y = 158;
+                foreach (string line in lines)
+                {
+                    graphics.DrawString(line, mono, textBrush, new PointF(6, y));
+                    y += lineHeight;
+                }
+            }
+        }
+        return bitmap;
+    }
+
+    private static Bitmap ReceiptImage(string receiptText, string invoice, Bitmap qr, int width)
+    {
         int lineHeight = 13;
         int lines = receiptText.Split('\n').Length;
         int height = 200 + lines * lineHeight + 40;
@@ -107,7 +154,7 @@ public static class QrService
             using (SolidBrush band = new SolidBrush(Theme.Primary))
                 graphics.FillRectangle(band, 0, 0, width, 54);
             using (Font titleFont = Theme.Sans(17F, FontStyle.Bold))
-                graphics.DrawString("NEXAMART POS", titleFont, Brushes.White, new PointF(16, 12));
+                graphics.DrawString(LocaleService.ShopName + " POS", titleFont, Brushes.White, new PointF(16, 12));
 
             graphics.DrawImage(qr, new Rectangle(24, 72, 150, 150));
             using (Font noteFont = Theme.Sans(9F, FontStyle.Bold))
@@ -119,7 +166,7 @@ public static class QrService
             {
                 graphics.DrawString("Invoice: " + invoice, detailFont, detailBrush, new PointF(190, 78));
                 graphics.DrawString("Verified by QR signature", detailFont, detailBrush, new PointF(190, 100));
-                graphics.DrawString("Issued by NexaMart POS", detailFont, detailBrush, new PointF(190, 122));
+                graphics.DrawString("Issued by " + LocaleService.ShopName, detailFont, detailBrush, new PointF(190, 122));
             }
 
             using Font mono = Theme.Sans(9F);

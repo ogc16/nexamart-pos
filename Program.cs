@@ -1,6 +1,8 @@
 using System;
 using System.Data;
+using System.Diagnostics;
 using System.Drawing;
+using System.IO;
 using System.Linq;
 using System.Windows.Forms;
 
@@ -8,6 +10,8 @@ namespace NexaMartPOS;
 
 internal static class Program
 {
+    private static readonly object LogLock = new();
+
     [STAThread]
     private static void Main(string[] args)
     {
@@ -15,12 +19,17 @@ internal static class Program
         Application.SetCompatibleTextRenderingDefault(false);
         Application.SetHighDpiMode(HighDpiMode.SystemAware);
 
+        Application.ThreadException += OnUiThreadException;
+        AppDomain.CurrentDomain.UnhandledException += OnUnhandledException;
+
         try
         {
             Database.Initialize();
+            LocaleService.Reload();
         }
         catch (Exception exception)
         {
+            LogException(exception);
             MessageBox.Show(
                 "The database could not be initialised:\n\n" + exception.Message,
                 "NexaMart POS - Startup Error",
@@ -52,6 +61,66 @@ internal static class Program
         splash.Close();
 
         Application.Run(new MainForm(captureDirectory));
+    }
+
+    private static void OnUiThreadException(object sender, ThreadExceptionEventArgs e)
+    {
+        Exception exception = e.Exception ?? new InvalidOperationException("Unknown UI thread exception.");
+        LogException(exception);
+        ShowFatalError(exception);
+    }
+
+    private static void OnUnhandledException(object sender, UnhandledExceptionEventArgs e)
+    {
+        Exception exception = e.ExceptionObject is Exception typed
+            ? typed
+            : new InvalidOperationException("Unhandled terminating exception: " + e.ExceptionObject);
+        LogException(exception);
+        ShowFatalError(exception);
+        try
+        {
+            // Best effort: stop the message loop after surfacing the error.
+            Application.OpenForms[0]?.Close();
+            Application.Exit();
+        }
+        catch
+        {
+            // Ignore secondary failures while shutting down after a crash.
+        }
+    }
+
+    private static void ShowFatalError(Exception exception)
+    {
+        try
+        {
+            MessageBox.Show(
+                "An unexpected error occurred in NexaMart POS.\n\n" + exception,
+                "NexaMart POS - Unexpected Error",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Error);
+        }
+        catch
+        {
+            // Never let error reporting itself crash the process.
+        }
+    }
+
+    internal static void LogException(Exception exception)
+    {
+        try
+        {
+            string logDirectory = Path.Combine(AppContext.BaseDirectory, "Data", "Logs");
+            Directory.CreateDirectory(logDirectory);
+            string logPath = Path.Combine(logDirectory, "error-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".log");
+            lock (LogLock)
+            {
+                File.AppendAllText(logPath, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + " | " + exception.ToString() + Environment.NewLine);
+            }
+        }
+        catch
+        {
+            // Logging must never take the app down.
+        }
     }
 
     private static void RunQrSelfTest()
