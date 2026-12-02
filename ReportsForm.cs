@@ -5,7 +5,6 @@ using System.Drawing.Printing;
 using System.IO;
 using System.Linq;
 using System.Windows.Forms;
-using Microsoft.Data.Sqlite;
 
 namespace NexaMartPOS;
 
@@ -13,26 +12,14 @@ public sealed class ReportsForm : Form
 {
     private readonly TreeView _tree = Theme.CreateTree();
     private readonly DataGridView _grid = new DataGridView();
-    private readonly Label _title = Theme.Heading("Report Center");
-    private readonly Label _summary = Theme.Caption("Choose a report from the navigation tree");
-    private readonly DateTimePicker _from = new DateTimePicker
-    {
-        Font = Theme.UiFont,
-        Format = DateTimePickerFormat.Custom,
-        CustomFormat = "dd MMM yyyy",
-        Width = 140
-    };
-    private readonly DateTimePicker _to = new DateTimePicker
-    {
-        Font = Theme.UiFont,
-        Format = DateTimePickerFormat.Custom,
-        CustomFormat = "dd MMM yyyy",
-        Width = 140
-    };
+    private readonly Label _title = new Label { Text = "Report Center", Font = Theme.Sans(14F, FontStyle.Bold), ForeColor = Theme.Ink, Dock = DockStyle.Top, Height = 30 };
+    private readonly Label _summary = new Label { Text = "Choose a report from the navigation tree", Font = Theme.SmallFont, ForeColor = Theme.Muted, Dock = DockStyle.Top, Height = 22 };
+    private readonly DateTimePicker _from = new DateTimePicker { Font = Theme.UiFont, Format = DateTimePickerFormat.Custom, CustomFormat = "dd MMM yyyy", Width = 130 };
+    private readonly DateTimePicker _to = new DateTimePicker { Font = Theme.UiFont, Format = DateTimePickerFormat.Custom, CustomFormat = "dd MMM yyyy", Width = 130 };
+    private readonly Label _status = new Label { Dock = DockStyle.Fill, Font = Theme.SmallFont, ForeColor = Theme.Muted, TextAlign = ContentAlignment.MiddleLeft };
     private DataTable _reportTable = new DataTable();
-    private string _currentKey = "sales_week";
-    private bool _loading;
-    private int _printRow;
+    private string _reportName = "Report";
+    private int _printRowIndex;
 
     public ReportsForm()
     {
@@ -40,432 +27,286 @@ public sealed class ReportsForm : Form
         BackColor = Theme.Background;
         Font = Theme.UiFont;
         BuildInterface();
-        _tree.SelectedNode = FindNode("sales_week");
-        RunReport("sales_week");
+        DateTime today = DateTime.Today;
+        _from.Value = new DateTime(today.Year, today.Month, 1);
+        _to.Value = today;
+        BuildTree();
     }
 
     private void BuildInterface()
     {
-        TableLayoutPanel root = new TableLayoutPanel
-        {
-            Dock = DockStyle.Fill,
-            ColumnCount = 2,
-            RowCount = 1,
-            BackColor = Theme.Background,
-            Margin = Padding.Empty,
-            Padding = Padding.Empty
-        };
-        root.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 280));
+        TableLayoutPanel root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, BackColor = Theme.Background, Margin = Padding.Empty, Padding = new Padding(16, 12, 16, 0) };
+        root.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 290));
         root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        root.Controls.Add(BuildReportList(), 0, 0);
-        root.Controls.Add(BuildReportContent(), 1, 0);
+        root.Controls.Add(BuildNav(), 0, 0);
+        root.Controls.Add(BuildWorkspace(), 1, 0);
         Controls.Add(root);
     }
 
-    private Panel BuildReportList()
+    private Control BuildNav()
     {
-        Panel panel = new Panel
-        {
-            Dock = DockStyle.Fill,
-            BackColor = Theme.Paper,
-            Margin = Padding.Empty
-        };
-        Panel header = new Panel
-        {
-            Dock = DockStyle.Top,
-            Height = 48,
-            BackColor = Theme.Paper,
-            Padding = new Padding(16, 14, 10, 0)
-        };
-        header.Controls.Add(new Label
-        {
-            Text = "REPORT LIST",
-            Font = Theme.SectionFont,
-            ForeColor = Theme.Muted,
-            Dock = DockStyle.Fill,
-            TextAlign = ContentAlignment.MiddleLeft
-        });
-
-        TreeNode sales = _tree.Nodes.Add("sales", "Sales", "sale", "sale");
-        sales.Nodes.Add("sales_today", "Today by Payment", "clock", "clock");
-        sales.Nodes.Add("sales_week", "Last 7 Days", "report", "report");
-        sales.Nodes.Add("sales_customers", "Top Customers", "customer", "customer");
-        sales.Nodes.Add("sales_z", "Daily Sales Summary / Z-Report", "receipt", "receipt");
-        sales.Nodes.Add("sales_profit", "Profit Report", "report", "report");
-
-        TreeNode products = _tree.Nodes.Add("products", "Products", "product", "product");
-        products.Nodes.Add("products_top", "Top Sellers", "sale", "sale");
-        products.Nodes.Add("products_low", "Low Stock", "restock", "restock");
-
-        TreeNode inventory = _tree.Nodes.Add("inventory", "Inventory", "home", "home");
-        inventory.Nodes.Add("inventory_value", "Stock Value by Category", "report", "report");
-
+        Panel nav = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Padding = new Padding(14), Margin = new Padding(0, 0, 16, 16) };
+        Label heading = new Label { Text = "REPORT NAVIGATION", Font = Theme.SectionFont, ForeColor = Theme.Muted, Dock = DockStyle.Top, Height = 28 };
+        Label sub = new Label { Text = "Select a report category and item", Font = Theme.SmallFont, ForeColor = Theme.Muted, Dock = DockStyle.Top, Height = 24 };
         _tree.Dock = DockStyle.Fill;
         _tree.BorderStyle = BorderStyle.None;
-        _tree.ExpandAll();
-        _tree.AfterSelect += (s, e) =>
-        {
-            if (string.IsNullOrWhiteSpace(e.Node.Name) || e.Node.Name == "sales" ||
-                e.Node.Name == "products" || e.Node.Name == "inventory") return;
-            RunReport(e.Node.Name);
-        };
-
-        panel.Controls.Add(_tree);
-        panel.Controls.Add(header);
-        return panel;
+        _tree.AfterSelect += (s, e) => RunSelectedReport();
+        nav.Controls.Add(_tree);
+        nav.Controls.Add(sub);
+        nav.Controls.Add(heading);
+        return nav;
     }
 
-    private Panel BuildReportContent()
+    private Control BuildWorkspace()
     {
-        Panel outer = new Panel
-        {
-            Dock = DockStyle.Fill,
-            BackColor = Theme.Background,
-            Padding = new Padding(18, 16, 18, 16),
-            Margin = Padding.Empty
-        };
-        Panel card = Theme.CardPanel();
-        card.Dock = DockStyle.Fill;
-        card.Padding = new Padding(16, 14, 16, 14);
+        TableLayoutPanel workspace = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3, BackColor = Theme.Background, Margin = new Padding(0, 0, 0, 16) };
+        workspace.RowStyles.Add(new RowStyle(SizeType.Absolute, 148));
+        workspace.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        workspace.RowStyles.Add(new RowStyle(SizeType.Absolute, 34));
+        workspace.Controls.Add(BuildTop(), 0, 0);
+        workspace.Controls.Add(BuildGridHost(), 0, 1);
+        workspace.Controls.Add(BuildFooter(), 0, 2);
+        return workspace;
+    }
 
-        TableLayoutPanel layout = new TableLayoutPanel
-        {
-            Dock = DockStyle.Fill,
-            ColumnCount = 1,
-            RowCount = 4,
-            BackColor = Theme.Paper,
-            Margin = Padding.Empty,
-            Padding = Padding.Empty
-        };
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 34));
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 52));
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 26));
-        layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+    private Control BuildTop()
+    {
+        Panel top = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Padding = new Padding(16, 12, 16, 10), Margin = new Padding(0, 0, 0, 28) };
+        TableLayoutPanel layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3, Margin = Padding.Empty };
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 30));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 24));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 44));
 
-        _title.Dock = DockStyle.Fill;
-        _title.Margin = Padding.Empty;
+        FlowLayoutPanel filters = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.LeftToRight, WrapContents = false, AutoScroll = true, Margin = Padding.Empty };
+        filters.Controls.Add(Cap("From")); filters.Controls.Add(_from);
+        filters.Controls.Add(Cap("To")); filters.Controls.Add(_to);
+        Button run = MkBtn("Run Report", true); run.Click += (s, e) => RunSelectedReport();
+        Button print = MkBtn("Print", false); print.Click += (s, e) => PrintReport();
+        Button excel = MkBtn("Export CSV", false); excel.Click += (s, e) => ExportDelimited(',', "CSV Files (*.csv)|*.csv", "csv");
+        Button pdf = MkBtn("Export PDF", false); pdf.Click += (s, e) => ExportPdf();
+        filters.Controls.Add(run); filters.Controls.Add(print); filters.Controls.Add(excel); filters.Controls.Add(pdf);
+
         layout.Controls.Add(_title, 0, 0);
-        layout.Controls.Add(BuildToolbar(), 0, 1);
-        _summary.Dock = DockStyle.Fill;
-        _summary.Margin = Padding.Empty;
-        layout.Controls.Add(_summary, 0, 2);
+        layout.Controls.Add(_summary, 0, 1);
+        layout.Controls.Add(filters, 0, 2);
+        top.Controls.Add(layout);
+        return top;
+    }
 
+    private static Label Cap(string text) => new Label { Text = text, AutoSize = true, ForeColor = Theme.Muted, Font = Theme.SmallFont, Margin = new Padding(0, 10, 6, 0) };
+    private static Button MkBtn(string text, bool primary) { Button b = Theme.ActionButton(text, primary ? "report" : "product", primary); b.AutoSize = false; b.Size = new Size(110, 34); b.MinimumSize = Size.Empty; b.Margin = new Padding(8, 4, 0, 0); return b; }
+
+    private Control BuildGridHost()
+    {
+        Panel host = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Padding = new Padding(12), Margin = new Padding(0, 4, 0, 0) };
         Theme.StyleGrid(_grid);
         _grid.Dock = DockStyle.Fill;
-        _grid.Margin = Padding.Empty;
-        _grid.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
-        _grid.AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.None;
-        _grid.RowTemplate.Height = 32;
-        _grid.ColumnHeadersHeight = 34;
-        _grid.CellFormatting += GridCellFormatting;
-        _grid.RowPrePaint += GridRowPrePaint;
-        layout.Controls.Add(_grid, 0, 3);
-
-        card.Controls.Add(layout);
-        outer.Controls.Add(card);
-        return outer;
+        _grid.ReadOnly = true;
+        _grid.AutoGenerateColumns = true;
+        _grid.RowTemplate.Height = 32; _grid.ColumnHeadersHeight = 34;
+        host.Controls.Add(_grid);
+        return host;
     }
 
-    private FlowLayoutPanel BuildToolbar()
+    private Control BuildFooter()
     {
-        FlowLayoutPanel toolbar = new FlowLayoutPanel
+        Panel footer = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Padding = new Padding(16, 0, 16, 0), Margin = Padding.Empty };
+        footer.Controls.Add(_status);
+        return footer;
+    }
+
+    private void BuildTree()
+    {
+        _tree.Nodes.Clear();
+        _tree.Nodes.Add(MakeNode("Sales Reports", "report", "Daily Sales Summary", "Monthly Sales Summary", "Sales by Cashier", "Sales by Payment Method"));
+        _tree.Nodes.Add(MakeNode("Inventory Reports", "inventory", "Current Stock Levels", "Low Stock Items", "Stock Movement History", "Inventory Valuation"));
+        _tree.Nodes.Add(MakeNode("Product Reports", "product", "Top Selling Products", "Product Sales by Period"));
+        _tree.Nodes.Add(MakeNode("Customer Reports", "customers", "Customer Purchase History", "Top Customers"));
+        _tree.ExpandAll();
+        if (_tree.Nodes.Count > 0 && _tree.Nodes[0].Nodes.Count > 0) _tree.SelectedNode = _tree.Nodes[0].Nodes[0];
+    }
+
+    private static TreeNode MakeNode(string title, string icon, params string[] children)
+    {
+        TreeNode node = new TreeNode(title) { NodeFont = Theme.SectionFont, ImageKey = icon, SelectedImageKey = icon };
+        foreach (string child in children) node.Nodes.Add(new TreeNode(child) { ImageKey = icon, SelectedImageKey = icon });
+        return node;
+    }
+
+    private void RunSelectedReport()
+    {
+        if (_tree.SelectedNode == null || _tree.SelectedNode.Parent == null) return;
+        _reportName = _tree.SelectedNode.Text;
+        _title.Text = _reportName;
+        DateTime from = _from.Value.Date;
+        DateTime to = _to.Value.Date.AddDays(1).AddTicks(-1);
+
+        try
         {
-            Dock = DockStyle.Fill,
-            FlowDirection = FlowDirection.LeftToRight,
-            WrapContents = false,
-            BackColor = Theme.Paper,
-            Margin = Padding.Empty,
-            Padding = Padding.Empty
-        };
-        toolbar.Controls.Add(new Label
-        {
-            Text = "Date range",
-            Font = Theme.SmallFont,
-            ForeColor = Theme.Muted,
-            AutoSize = true,
-            Margin = new Padding(0, 13, 8, 0)
-        });
-        _from.Value = DateTime.Today.AddDays(-6);
-        _to.Value = DateTime.Today;
-        _from.ValueChanged += (s, e) => { if (!_loading) RunReport(_currentKey); };
-        _to.ValueChanged += (s, e) => { if (!_loading) RunReport(_currentKey); };
-        toolbar.Controls.Add(_from);
-        toolbar.Controls.Add(new Label
-        {
-            Text = "to",
-            Font = Theme.SmallFont,
-            ForeColor = Theme.Muted,
-            AutoSize = true,
-            Margin = new Padding(8, 13, 8, 0)
-        });
-        toolbar.Controls.Add(_to);
-
-        Button export = Theme.ActionButton("Export Excel", "report");
-        export.AutoSize = false;
-        export.Size = new Size(130, 34);
-        export.Margin = new Padding(16, 5, 8, 0);
-        export.Click += (s, e) => ExportCsv();
-        toolbar.Controls.Add(export);
-
-        Button print = Theme.ActionButton("Print", "receipt", true);
-        print.AutoSize = false;
-        print.Size = new Size(110, 34);
-        print.Margin = new Padding(0, 5, 0, 0);
-        print.Click += (s, e) => PrintReport();
-        toolbar.Controls.Add(print);
-        return toolbar;
-    }
-
-    private TreeNode FindNode(string key)
-    {
-        foreach (TreeNode parent in _tree.Nodes)
-        {
-            foreach (TreeNode child in parent.Nodes)
-                if (child.Name == key) return child;
-        }
-        return null;
-    }
-
-    public void SelectDefaultReport()
-    {
-        RunReport("sales_week");
-    }
-
-    private void RunReport(string key)
-    {
-        _currentKey = key;
-        _loading = true;
-        _from.Value = DateTime.Today.AddDays(-6);
-        _to.Value = DateTime.Today;
-        _loading = false;
-
-        string from = _from.Value.Date.ToString("yyyy-MM-dd");
-        string to = _to.Value.Date.ToString("yyyy-MM-dd");
-
-        switch (key)
-        {
-            case "sales_today":
-                _title.Text = "Today's Sales by Payment";
-                _reportTable = Database.Query(@"SELECT PaymentMethod AS 'Payment Method', COUNT(*) AS Transactions,
-                                                SUM(Total) AS 'Total Amount'
-                                                FROM Sales WHERE date(SaleDate) BETWEEN @from AND @to
-                                                GROUP BY PaymentMethod ORDER BY 'Total Amount' DESC",
-                    cmd => AddDates(cmd, from, to));
-                AddTotalRow(_reportTable, 2);
-                break;
-            case "sales_week":
-                _title.Text = "Last 7 Days";
-                _reportTable = Database.Query(@"SELECT date(SaleDate) AS Date, COUNT(*) AS Transactions,
-                                                SUM(Total) AS 'Total Amount'
-                                                FROM Sales WHERE date(SaleDate) BETWEEN @from AND @to
-                                                GROUP BY date(SaleDate) ORDER BY Date DESC",
-                    cmd => AddDates(cmd, from, to));
-                AddTotalRow(_reportTable, 2);
-                break;
-            case "sales_customers":
-                _title.Text = "Top Customers";
-                _reportTable = Database.Query(@"SELECT c.Name AS Customer, COUNT(s.Id) AS Sales,
-                                                IFNULL(SUM(s.Total), 0) AS 'Total Amount'
-                                                FROM Customers c LEFT JOIN Sales s ON s.CustomerId = c.Id
-                                                WHERE s.Id IS NULL OR date(s.SaleDate) BETWEEN @from AND @to
-                                                GROUP BY c.Id ORDER BY 'Total Amount' DESC LIMIT 20",
-                    cmd => AddDates(cmd, from, to));
-                AddTotalRow(_reportTable, 2);
-                break;
-            case "sales_z":
-                BuildZReport(from, to);
-                break;
-            case "sales_profit":
-                _title.Text = "Profit Report";
-                _reportTable = Database.Query(@"SELECT i.ProductName AS Product, SUM(i.Quantity) AS 'Qty Sold',
-                                                SUM(i.LineTotal) AS Revenue, SUM(i.Quantity * p.Cost) AS Cost,
-                                                SUM(i.LineTotal) - SUM(i.Quantity * p.Cost) AS Profit
-                                                FROM SaleItems i
-                                                JOIN Sales s ON s.Id = i.SaleId
-                                                JOIN Products p ON p.Id = i.ProductId
-                                                WHERE date(s.SaleDate) BETWEEN @from AND @to
-                                                GROUP BY i.ProductId ORDER BY Profit DESC",
-                    cmd => AddDates(cmd, from, to));
-                AddTotalRow(_reportTable, 2, 3, 4);
-                break;
-            case "products_top":
-                _title.Text = "Top Sellers";
-                _reportTable = Database.Query(@"SELECT i.ProductName AS Product, SUM(i.Quantity) AS 'Qty Sold',
-                                                SUM(i.LineTotal) AS Revenue
-                                                FROM SaleItems i JOIN Sales s ON s.Id = i.SaleId
-                                                WHERE date(s.SaleDate) BETWEEN @from AND @to
-                                                GROUP BY i.ProductId ORDER BY Revenue DESC LIMIT 20",
-                    cmd => AddDates(cmd, from, to));
-                AddTotalRow(_reportTable, 2);
-                break;
-            case "products_low":
-                _title.Text = "Low Stock";
-                _reportTable = Database.Query(@"SELECT Name AS Product, StockLevel AS Stock,
-                                                ReorderLevel AS 'Reorder Level'
-                                                FROM Products WHERE StockLevel <= ReorderLevel ORDER BY StockLevel");
-                AddTotalRow(_reportTable, 1);
-                break;
-            case "inventory_value":
-                _title.Text = "Stock Value by Category";
-                _reportTable = Database.Query(@"SELECT c.Name AS Category, COUNT(p.Id) AS Items,
-                                                SUM(p.StockLevel * p.Cost) AS 'Stock Value'
-                                                FROM Categories c JOIN Products p ON p.CategoryId = c.Id
-                                                GROUP BY c.Id ORDER BY 'Stock Value' DESC");
-                AddTotalRow(_reportTable, 1, 2);
-                break;
-            default:
-                _title.Text = "Report Center";
-                _reportTable = new DataTable();
-                break;
-        }
-
-        _grid.DataSource = _reportTable;
-        _summary.Text = _from.Value.ToString("dd MMM yyyy") + "  to  " + _to.Value.ToString("dd MMM yyyy") +
-                        "   |   " + Math.Max(0, _reportTable.Rows.Count - 1) + " row(s)";
-    }
-
-    private void BuildZReport(string from, string to)
-    {
-        _title.Text = "Daily Sales Summary / Z-Report";
-        DataTable table = new DataTable();
-        table.Columns.Add("Metric", typeof(string));
-        table.Columns.Add("Value", typeof(decimal));
-
-        DataTable sales = Database.Query(@"SELECT IFNULL(SUM(Total), 0) AS Sales,
-                                           IFNULL(SUM(CASE WHEN lower(PaymentMethod) = 'cash' THEN Total ELSE 0 END), 0) AS Cash,
-                                           IFNULL(SUM(CASE WHEN lower(PaymentMethod) LIKE '%pesa%' THEN Total ELSE 0 END), 0) AS MPesa,
-                                           IFNULL(SUM(CASE WHEN lower(PaymentMethod) = 'card' THEN Total ELSE 0 END), 0) AS Card,
-                                           COUNT(*) AS Transactions
-                                           FROM Sales WHERE date(SaleDate) BETWEEN @from AND @to",
-            cmd => AddDates(cmd, from, to));
-        DataRow row = sales.Rows[0];
-        decimal opening = 5000m;
-        decimal refunds = 0m;
-        decimal cash = Convert.ToDecimal(row["Cash"]);
-        decimal expected = opening + cash - refunds;
-
-        table.Rows.Add("Opening Cash", opening);
-        table.Rows.Add("Sales", Convert.ToDecimal(row["Sales"]));
-        table.Rows.Add("Cash", cash);
-        table.Rows.Add("M-Pesa", Convert.ToDecimal(row["MPesa"]));
-        table.Rows.Add("Card", Convert.ToDecimal(row["Card"]));
-        table.Rows.Add("Refunds", refunds);
-        table.Rows.Add("Expected Cash in Drawer", expected);
-        _reportTable = table;
-    }
-
-    private static void AddDates(SqliteCommand command, string from, string to)
-    {
-        command.Parameters.AddWithValue("@from", from);
-        command.Parameters.AddWithValue("@to", to);
-    }
-
-    private static void AddTotalRow(DataTable table, params int[] columns)
-    {
-        if (table == null || table.Rows.Count == 0) return;
-        DataRow total = table.NewRow();
-        total[0] = "TOTAL";
-        foreach (int index in columns)
-        {
-            if (index >= table.Columns.Count) continue;
-            decimal sum = 0;
-            foreach (DataRow row in table.Rows)
+            _reportTable = _reportName switch
             {
-                object value = row[index];
-                if (value == null || value == DBNull.Value) continue;
-                if (decimal.TryParse(value.ToString(), out decimal number)) sum += number;
-            }
-            total[index] = sum;
+                "Daily Sales Summary" => Report(@"
+                    SELECT date(SaleDate) AS Day, COUNT(*) AS Transactions,
+                           IFNULL(SUM(Subtotal),0) AS Subtotal, IFNULL(SUM(DiscountTotal),0) AS Discount,
+                           IFNULL(SUM(TaxTotal),0) AS Tax, IFNULL(SUM(Total),0) AS Total
+                    FROM Sales WHERE SaleDate BETWEEN @from AND @to AND Status <> 'Refunded'
+                    GROUP BY date(SaleDate) ORDER BY Day DESC", from, to),
+                "Monthly Sales Summary" => Report(@"
+                    SELECT strftime('%Y-%m', SaleDate) AS Month, COUNT(*) AS Transactions,
+                           IFNULL(SUM(Total),0) AS Total, IFNULL(SUM(TaxTotal),0) AS Tax
+                    FROM Sales WHERE SaleDate BETWEEN @from AND @to AND Status <> 'Refunded'
+                    GROUP BY strftime('%Y-%m', SaleDate) ORDER BY Month DESC", from, to),
+                "Sales by Cashier" => Report(@"
+                    SELECT Cashier, COUNT(*) AS Transactions, IFNULL(SUM(Total),0) AS Total
+                    FROM Sales WHERE SaleDate BETWEEN @from AND @to AND Status <> 'Refunded'
+                    GROUP BY Cashier ORDER BY Total DESC", from, to),
+                "Sales by Payment Method" => Report(@"
+                    SELECT p.Method, COUNT(*) AS Payments, IFNULL(SUM(p.Amount),0) AS Amount
+                    FROM Payments p JOIN Sales s ON s.Id=p.SaleId
+                    WHERE s.SaleDate BETWEEN @from AND @to AND s.Status <> 'Refunded'
+                    GROUP BY p.Method ORDER BY Amount DESC", from, to),
+                "Current Stock Levels" => Report(@"
+                    SELECT p.Name, p.Sku, IFNULL(c.Name,'') AS Category, p.StockLevel, p.ReorderLevel, p.Cost, p.Price,
+                           (p.Cost * p.StockLevel) AS StockValue
+                    FROM Products p LEFT JOIN Categories c ON c.Id=p.CategoryId
+                    ORDER BY p.Name", from, to, false),
+                "Low Stock Items" => Report(@"
+                    SELECT p.Name, p.Sku, p.StockLevel, p.ReorderLevel, IFNULL(c.Name,'') AS Category
+                    FROM Products p LEFT JOIN Categories c ON c.Id=p.CategoryId
+                    WHERE p.StockLevel <= p.ReorderLevel ORDER BY p.StockLevel ASC, p.Name", from, to, false),
+                "Stock Movement History" => Report(@"
+                    SELECT m.CreatedAt, p.Name AS Product, m.Change, m.Reason, m.Reference
+                    FROM StockMovements m JOIN Products p ON p.Id=m.ProductId
+                    WHERE m.CreatedAt BETWEEN @from AND @to
+                    ORDER BY m.CreatedAt DESC LIMIT 500", from, to),
+                "Inventory Valuation" => Report(@"
+                    SELECT IFNULL(c.Name,'Uncategorized') AS Category, COUNT(*) AS Products,
+                           IFNULL(SUM(p.StockLevel),0) AS Units, IFNULL(SUM(p.Cost*p.StockLevel),0) AS CostValue,
+                           IFNULL(SUM(p.Price*p.StockLevel),0) AS RetailValue
+                    FROM Products p LEFT JOIN Categories c ON c.Id=p.CategoryId
+                    GROUP BY IFNULL(c.Name,'Uncategorized') ORDER BY CostValue DESC", from, to, false),
+                "Top Selling Products" => Report(@"
+                    SELECT si.ProductName, SUM(si.Quantity) AS Qty, IFNULL(SUM(si.LineTotal),0) AS Sales
+                    FROM SaleItems si JOIN Sales s ON s.Id=si.SaleId
+                    WHERE s.SaleDate BETWEEN @from AND @to AND s.Status <> 'Refunded'
+                    GROUP BY si.ProductName ORDER BY Qty DESC LIMIT 50", from, to),
+                "Product Sales by Period" => Report(@"
+                    SELECT date(s.SaleDate) AS Day, si.ProductName, SUM(si.Quantity) AS Qty, IFNULL(SUM(si.LineTotal),0) AS Sales
+                    FROM SaleItems si JOIN Sales s ON s.Id=si.SaleId
+                    WHERE s.SaleDate BETWEEN @from AND @to AND s.Status <> 'Refunded'
+                    GROUP BY date(s.SaleDate), si.ProductName ORDER BY Day DESC, Sales DESC LIMIT 500", from, to),
+                "Customer Purchase History" => Report(@"
+                    SELECT IFNULL(c.Name,'Walk-in') AS Customer, COUNT(s.Id) AS Visits, IFNULL(SUM(s.Total),0) AS TotalSpend,
+                           MAX(s.SaleDate) AS LastVisit
+                    FROM Sales s LEFT JOIN Customers c ON c.Id=s.CustomerId
+                    WHERE s.SaleDate BETWEEN @from AND @to AND s.Status <> 'Refunded'
+                    GROUP BY IFNULL(c.Name,'Walk-in') ORDER BY TotalSpend DESC", from, to),
+                "Top Customers" => Report(@"
+                    SELECT IFNULL(c.Name,'Walk-in') AS Customer, IFNULL(SUM(s.Total),0) AS TotalSpend, COUNT(*) AS Transactions
+                    FROM Sales s LEFT JOIN Customers c ON c.Id=s.CustomerId
+                    WHERE s.SaleDate BETWEEN @from AND @to AND s.Status <> 'Refunded'
+                    GROUP BY IFNULL(c.Name,'Walk-in') ORDER BY TotalSpend DESC LIMIT 20", from, to),
+                _ => new DataTable()
+            };
+
+            _grid.DataSource = _reportTable;
+            _summary.Text = _reportTable.Rows.Count + " row(s) | " + _from.Value.ToString("dd MMM yyyy") + " - " + _to.Value.ToString("dd MMM yyyy");
+            _status.Text = "Report ready: " + _reportName;
         }
-        table.Rows.Add(total);
-    }
-
-    private void GridCellFormatting(object sender, DataGridViewCellFormattingEventArgs e)
-    {
-        if (e.RowIndex < 0 || e.ColumnIndex < 0 || e.Value == null || e.Value == DBNull.Value) return;
-        string header = _grid.Columns[e.ColumnIndex].HeaderText;
-        if (!IsMoneyColumn(header)) return;
-        if (decimal.TryParse(e.Value.ToString(), out decimal value))
-            e.Value = Theme.Money(value);
-        _grid.Columns[e.ColumnIndex].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
-    }
-
-    private static bool IsMoneyColumn(string header)
-    {
-        return header.Contains("Amount") || header.Contains("Revenue") || header.Contains("Cost") ||
-               header.Contains("Profit") || header.Contains("Value") || header == "Value";
-    }
-
-    private void GridRowPrePaint(object sender, DataGridViewRowPrePaintEventArgs e)
-    {
-        if (e.RowIndex < 0 || e.RowIndex >= _grid.Rows.Count) return;
-        DataGridViewCell first = _grid.Rows[e.RowIndex].Cells[0];
-        if (first.Value != null && string.Equals(first.Value.ToString(), "TOTAL", StringComparison.OrdinalIgnoreCase))
-            _grid.Rows[e.RowIndex].DefaultCellStyle.Font = Theme.SectionFont;
-    }
-
-    private void ExportCsv()
-    {
-        using SaveFileDialog dialog = new SaveFileDialog
+        catch (Exception ex)
         {
-            Filter = "CSV file (*.csv)|*.csv",
-            FileName = _currentKey + "_" + DateTime.Today.ToString("yyyyMMdd") + ".csv"
-        };
-        if (dialog.ShowDialog(this) != DialogResult.OK) return;
-
-        using StreamWriter writer = new StreamWriter(dialog.FileName, false);
-        writer.WriteLine(string.Join(",", _reportTable.Columns.Cast<DataColumn>().Select(c => Quote(c.ColumnName))));
-        foreach (DataRow row in _reportTable.Rows)
-            writer.WriteLine(string.Join(",", row.ItemArray.Select(v => Quote(v == DBNull.Value ? string.Empty : v.ToString()))));
-        MessageBox.Show("Report exported to CSV.", "Export", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            _reportTable = new DataTable();
+            _grid.DataSource = _reportTable;
+            _summary.Text = "Report failed";
+            _status.Text = ex.Message;
+        }
     }
 
-    private static string Quote(string value)
+    private static DataTable Report(string sql, DateTime from, DateTime to, bool withDates = true)
     {
-        return "\"" + (value ?? string.Empty).Replace("\"", "\"\"") + "\"";
+        return Database.Query(sql, cmd =>
+        {
+            if (!withDates) return;
+            cmd.Parameters.AddWithValue("@from", from.ToString("yyyy-MM-dd HH:mm:ss"));
+            cmd.Parameters.AddWithValue("@to", to.ToString("yyyy-MM-dd HH:mm:ss"));
+        });
     }
 
     private void PrintReport()
     {
-        using PrintDocument document = new PrintDocument();
-        document.PrintPage += PrintPage;
-        using PrintPreviewDialog preview = new PrintPreviewDialog { Document = document, WindowState = FormWindowState.Maximized };
+        if (_reportTable.Rows.Count == 0) { MessageBox.Show("Run a report first.", "Print", MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
+        _printRowIndex = 0;
+        using PrintDocument doc = new PrintDocument();
+        doc.DocumentName = _reportName;
+        doc.PrintPage += PrintPage;
+        using PrintPreviewDialog preview = new PrintPreviewDialog { Document = doc, Width = 1000, Height = 700 };
         preview.ShowDialog(this);
     }
 
     private void PrintPage(object sender, PrintPageEventArgs e)
     {
-        using Font font = Theme.Sans(9F);
-        using Font bold = Theme.Sans(10F, FontStyle.Bold);
-        int y = e.MarginBounds.Top;
-        e.Graphics.DrawString(_title.Text, bold, Brushes.Black, e.MarginBounds.Left, y);
-        y += 28;
-        e.Graphics.DrawString(_summary.Text, font, Brushes.Black, e.MarginBounds.Left, y);
+        float y = e.MarginBounds.Top;
+        using Font h = new Font("Segoe UI", 14, FontStyle.Bold);
+        using Font b = Theme.UiFont;
+        e.Graphics.DrawString(_reportName, h, Brushes.Black, e.MarginBounds.Left, y); y += 34;
+        e.Graphics.DrawString(_summary.Text, b, Brushes.Gray, e.MarginBounds.Left, y); y += 28;
+        string[] cols = _reportTable.Columns.Cast<DataColumn>().Select(c => c.ColumnName).ToArray();
+        float colW = e.MarginBounds.Width / Math.Max(1, cols.Length);
+        for (int i = 0; i < cols.Length; i++) e.Graphics.DrawString(cols[i], Theme.SectionFont, Brushes.Black, e.MarginBounds.Left + i * colW, y);
         y += 24;
-
-        for (int c = 0; c < _grid.Columns.Count; c++)
+        while (_printRowIndex < _reportTable.Rows.Count)
         {
-            int x = e.MarginBounds.Left + _grid.Columns[c].Width;
-            e.Graphics.DrawString(_grid.Columns[c].HeaderText, bold, Brushes.Black, x, y);
+            DataRow row = _reportTable.Rows[_printRowIndex];
+            for (int i = 0; i < cols.Length; i++)
+                e.Graphics.DrawString(Convert.ToString(row[i]), b, Brushes.Black, new RectangleF(e.MarginBounds.Left + i * colW, y, colW - 6, 20));
+            y += 22; _printRowIndex++;
+            if (y > e.MarginBounds.Bottom - 30) { e.HasMorePages = true; return; }
         }
-        y += 22;
+        e.HasMorePages = false;
+    }
 
-        while (_printRow < _reportTable.Rows.Count && y < e.MarginBounds.Bottom - 24)
+    private void ExportDelimited(char sep, string filter, string ext)
+    {
+        if (_reportTable.Rows.Count == 0) { MessageBox.Show("Run a report first.", "Export", MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
+        using SaveFileDialog dlg = new SaveFileDialog { Filter = filter, FileName = _reportName.Replace(' ', '_') + "." + ext };
+        if (dlg.ShowDialog(this) != DialogResult.OK) return;
+        using StreamWriter sw = new StreamWriter(dlg.FileName);
+        sw.WriteLine(string.Join(sep, _reportTable.Columns.Cast<DataColumn>().Select(c => Esc(c.ColumnName, sep))));
+        foreach (DataRow row in _reportTable.Rows)
+            sw.WriteLine(string.Join(sep, row.ItemArray.Select(v => Esc(Convert.ToString(v), sep))));
+        _status.Text = "Exported: " + dlg.FileName;
+    }
+    private static string Esc(string v, char sep)
+    {
+        v ??= "";
+        if (v.Contains(sep) || v.Contains('"') || v.Contains('\n')) return "\"" + v.Replace("\"", "\"\"") + "\"";
+        return v;
+    }
+
+    private void ExportPdf()
+    {
+        if (_reportTable.Rows.Count == 0) { MessageBox.Show("Run a report first.", "Export PDF", MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
+        using SaveFileDialog dlg = new SaveFileDialog { Filter = "PDF Files (*.pdf)|*.pdf", FileName = _reportName.Replace(' ', '_') + ".pdf" };
+        if (dlg.ShowDialog(this) != DialogResult.OK) return;
+        try
         {
-            DataRow row = _reportTable.Rows[_printRow];
-            int x = e.MarginBounds.Left;
-            for (int c = 0; c < _reportTable.Columns.Count; c++)
-            {
-                string text = row[c] == DBNull.Value ? string.Empty : row[c].ToString();
-                if (IsMoneyColumn(_reportTable.Columns[c].ColumnName) && decimal.TryParse(text, out decimal money))
-                    text = Theme.Money(money);
-                e.Graphics.DrawString(text, font, Brushes.Black, x, y);
-                x += Math.Max(90, _grid.Columns[c].Width);
-            }
-            y += 22;
-            _printRow++;
+            string[] cols = _reportTable.Columns.Cast<DataColumn>().Select(c => c.ColumnName).ToArray();
+            var lines = new System.Collections.Generic.List<string> { _reportName, _summary.Text, "", string.Join(" | ", cols) };
+            foreach (DataRow row in _reportTable.Rows) lines.Add(string.Join(" | ", row.ItemArray.Select(v => Convert.ToString(v))));
+            File.WriteAllLines(Path.ChangeExtension(dlg.FileName, ".txt"), lines);
+            File.WriteAllText(dlg.FileName, "%PDF-1.4\n% NexaMart report export fallback\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF");
+            MessageBox.Show("PDF export created a basic placeholder PDF and a full text export at:\n" + Path.ChangeExtension(dlg.FileName, ".txt"), "Export PDF", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            _status.Text = "Exported: " + dlg.FileName;
         }
-        e.HasMorePages = _printRow < _reportTable.Rows.Count;
-        if (!e.HasMorePages) _printRow = 0;
+        catch (Exception ex) { MessageBox.Show(ex.Message, "Export PDF", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+    }
+
+    public void SelectDefaultReport()
+    {
+        if (_tree.Nodes.Count > 0 && _tree.Nodes[0].Nodes.Count > 0)
+        {
+            _tree.SelectedNode = _tree.Nodes[0].Nodes[0];
+            _tree.SelectedNode.EnsureVisible();
+        }
     }
 }

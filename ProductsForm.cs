@@ -1,5 +1,5 @@
 using System;
-using System.Data;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Linq;
@@ -9,28 +9,17 @@ namespace NexaMartPOS;
 
 public sealed class ProductsForm : Form
 {
-    private readonly TextBox _search = Theme.SearchBox("Search by product name or SKU...");
-    private readonly ComboBox _categoryCombo = new ComboBox
-    {
-        DropDownStyle = ComboBoxStyle.DropDownList,
-        Font = Theme.UiFont,
-        FlatStyle = FlatStyle.Flat,
-        Width = 170
-    };
-    private readonly FlowLayoutPanel _categoryList = new FlowLayoutPanel
-    {
-        Dock = DockStyle.Fill,
-        FlowDirection = FlowDirection.TopDown,
-        WrapContents = false,
-        AutoScroll = true,
-        BackColor = Theme.Paper,
-        Margin = Padding.Empty,
-        Padding = new Padding(10, 4, 10, 10)
-    };
+    private readonly TextBox _search = Theme.SearchBox("Search by name, SKU, or barcode...");
+    private readonly ComboBox _category = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.UiFont, Width = 180 };
+    private readonly ComboBox _stockFilter = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.UiFont, Width = 140 };
     private readonly DataGridView _grid = new DataGridView();
-    private readonly Label _count = Theme.Caption("0 product(s)");
-    private bool _loadingCategories;
-    private int _categoryId;
+    private readonly Label _summary = new Label { Dock = DockStyle.Fill, Font = Theme.SmallFont, ForeColor = Theme.Muted, TextAlign = ContentAlignment.MiddleLeft };
+    private readonly Label _totalLbl = MakeStat("0", "Products");
+    private readonly Label _activeLbl = MakeStat("0", "Active");
+    private readonly Label _lowLbl = MakeStat("0", "Low Stock");
+    private readonly Label _outLbl = MakeStat("0", "Out of Stock");
+    private readonly Label _valueLbl = MakeStat(Theme.Money(0), "Inventory Value");
+    private bool _loading;
 
     public ProductsForm()
     {
@@ -38,7 +27,7 @@ public sealed class ProductsForm : Form
         BackColor = Theme.Background;
         Font = Theme.UiFont;
         BuildInterface();
-        LoadCategories();
+        LoadFilters();
         LoadProducts();
     }
 
@@ -47,313 +36,242 @@ public sealed class ProductsForm : Form
         TableLayoutPanel root = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
-            ColumnCount = 2,
-            RowCount = 1,
+            ColumnCount = 1,
+            RowCount = 4,
             BackColor = Theme.Background,
-            Margin = Padding.Empty,
-            Padding = Padding.Empty
-        };
-        root.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 200));
-        root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-
-        Panel categories = new Panel
-        {
-            Dock = DockStyle.Fill,
-            BackColor = Theme.Paper,
+            Padding = new Padding(0),
             Margin = Padding.Empty
         };
-        Panel categoryHeader = new Panel
-        {
-            Dock = DockStyle.Top,
-            Height = 42,
-            BackColor = Theme.Paper,
-            Padding = new Padding(14, 12, 10, 0)
-        };
-        categoryHeader.Controls.Add(new Label
-        {
-            Text = "CATEGORIES",
-            Font = Theme.SectionFont,
-            ForeColor = Theme.Muted,
-            Dock = DockStyle.Fill,
-            TextAlign = ContentAlignment.MiddleLeft
-        });
-        categories.Controls.Add(_categoryList);
-        categories.Controls.Add(categoryHeader);
-        root.Controls.Add(categories, 0, 0);
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 96));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 76));
+        root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 34));
 
-        TableLayoutPanel workspace = new TableLayoutPanel
-        {
-            Dock = DockStyle.Fill,
-            ColumnCount = 1,
-            RowCount = 3,
-            BackColor = Theme.Background,
-            Margin = Padding.Empty,
-            Padding = Padding.Empty
-        };
-        workspace.RowStyles.Add(new RowStyle(SizeType.Absolute, 62));
-        workspace.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        workspace.RowStyles.Add(new RowStyle(SizeType.Absolute, 34));
-
-        workspace.Controls.Add(BuildToolbar(), 0, 0);
-
-        Theme.StyleGrid(_grid);
-        _grid.Dock = DockStyle.Fill;
-        _grid.Margin = Padding.Empty;
-        _grid.AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.None;
-        _grid.RowTemplate.Height = 34;
-        _grid.ColumnHeadersHeight = 36;
-        _grid.AllowUserToResizeRows = false;
-        _grid.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
-        _grid.MultiSelect = false;
-        _grid.Columns.Add(new DataGridViewTextBoxColumn
-        {
-            HeaderText = "Product Name",
-            AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill,
-            FillWeight = 100,
-            MinimumWidth = 180,
-            ReadOnly = true
-        });
-        _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "SKU", Width = 110, ReadOnly = true });
-        _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Category", Width = 130, ReadOnly = true });
-        _grid.Columns.Add(new DataGridViewTextBoxColumn
-        {
-            HeaderText = "Selling Price",
-            Width = 130,
-            ReadOnly = true,
-            DefaultCellStyle = new DataGridViewCellStyle { Alignment = DataGridViewContentAlignment.MiddleRight }
-        });
-        _grid.Columns.Add(new DataGridViewTextBoxColumn
-        {
-            HeaderText = "Stock Qty",
-            Width = 100,
-            ReadOnly = true,
-            DefaultCellStyle = new DataGridViewCellStyle { Alignment = DataGridViewContentAlignment.MiddleRight }
-        });
-        _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Status", Width = 118, ReadOnly = true });
-        _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Actions", Width = 130, ReadOnly = true });
-        _grid.CellPainting += GridCellPainting;
-        _grid.CellMouseClick += GridCellMouseClick;
-        _grid.DoubleClick += (s, e) => EditProduct(s, e);
-        workspace.Controls.Add(_grid, 0, 1);
-
-        Panel footer = new Panel
-        {
-            Dock = DockStyle.Fill,
-            BackColor = Theme.Paper,
-            Margin = Padding.Empty,
-            Padding = new Padding(16, 0, 16, 0)
-        };
-        _count.Dock = DockStyle.Fill;
-        _count.AutoSize = false;
-        _count.TextAlign = ContentAlignment.MiddleLeft;
-        _count.Margin = Padding.Empty;
-        footer.Controls.Add(_count);
-        workspace.Controls.Add(footer, 0, 2);
-
-        root.Controls.Add(workspace, 1, 0);
+        root.Controls.Add(BuildStats(), 0, 0);
+        root.Controls.Add(BuildToolbar(), 0, 1);
+        root.Controls.Add(BuildGrid(), 0, 2);
+        root.Controls.Add(BuildFooter(), 0, 3);
         Controls.Add(root);
     }
 
-    private Panel BuildToolbar()
+    private Control BuildStats()
     {
-        Panel toolbar = new Panel
+        TableLayoutPanel panel = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
-            BackColor = Theme.Paper,
-            Margin = Padding.Empty,
-            Padding = new Padding(16, 12, 16, 10)
-        };
-        toolbar.Paint += (sender, e) =>
-        {
-            using Pen pen = new Pen(Theme.Border);
-            e.Graphics.DrawLine(pen, 0, toolbar.Height - 1, toolbar.Width, toolbar.Height - 1);
-        };
-
-        TableLayoutPanel layout = new TableLayoutPanel
-        {
-            Dock = DockStyle.Fill,
-            ColumnCount = 4,
+            ColumnCount = 5,
             RowCount = 1,
-            BackColor = Theme.Paper,
-            Margin = Padding.Empty,
-            Padding = Padding.Empty
-        };
-        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 58));
-        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 180));
-        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 150));
-
-        layout.Controls.Add(new Label
-        {
-            Text = "Search",
-            Font = Theme.SmallFont,
-            ForeColor = Theme.Muted,
-            Dock = DockStyle.Fill,
-            TextAlign = ContentAlignment.MiddleLeft,
+            BackColor = Theme.Background,
+            Padding = new Padding(16, 12, 16, 0),
             Margin = Padding.Empty
-        }, 0, 0);
+        };
+        for (int i = 0; i < 5; i++) panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 20F));
+        panel.Controls.Add(StatCard(_totalLbl, Theme.Primary), 0, 0);
+        panel.Controls.Add(StatCard(_activeLbl, Theme.Success), 1, 0);
+        panel.Controls.Add(StatCard(_lowLbl, Theme.Warning), 2, 0);
+        panel.Controls.Add(StatCard(_outLbl, Theme.Danger), 3, 0);
+        panel.Controls.Add(StatCard(_valueLbl, Theme.Ink), 4, 0);
+        return panel;
+    }
+
+    private static Panel StatCard(Label valueLabel, Color accent)
+    {
+        Panel card = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Margin = new Padding(0, 0, 10, 0), Padding = new Padding(12, 8, 12, 8) };
+        Panel bar = new Panel { Dock = DockStyle.Left, Width = 4, BackColor = accent };
+        Label caption = new Label { Text = valueLabel.Tag?.ToString() ?? "", Font = Theme.SmallFont, ForeColor = Theme.Muted, Dock = DockStyle.Bottom, Height = 18, TextAlign = ContentAlignment.MiddleLeft };
+        valueLabel.Dock = DockStyle.Fill;
+        valueLabel.TextAlign = ContentAlignment.MiddleLeft;
+        valueLabel.AutoSize = false;
+        card.Controls.Add(valueLabel);
+        card.Controls.Add(caption);
+        card.Controls.Add(bar);
+        return card;
+    }
+
+    private static Label MakeStat(string value, string caption)
+    {
+        return new Label { Text = value, Font = Theme.Sans(16F, FontStyle.Bold), ForeColor = Theme.Ink, Tag = caption, AutoSize = true };
+    }
+
+    private Control BuildToolbar()
+    {
+        Panel toolbar = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Padding = new Padding(16, 10, 16, 10), Margin = new Padding(16, 0, 16, 8) };
+        TableLayoutPanel layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 6, RowCount = 1, BackColor = Color.White, Margin = Padding.Empty };
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 190));
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 150));
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 120));
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 120));
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 140));
 
         _search.Dock = DockStyle.Fill;
-        _search.Margin = new Padding(0, 6, 12, 6);
-        _search.TextChanged += (s, e) => LoadProducts();
-        layout.Controls.Add(_search, 1, 0);
+        _search.Margin = new Padding(0, 2, 10, 2);
+        _search.TextChanged += (s, e) => { if (!_loading) LoadProducts(); };
 
-        _categoryCombo.Dock = DockStyle.Fill;
-        _categoryCombo.Margin = new Padding(0, 6, 12, 6);
-        _categoryCombo.SelectedIndexChanged += (s, e) =>
-        {
-            if (_loadingCategories || _categoryCombo.SelectedValue == null) return;
-            _categoryId = Convert.ToInt32(_categoryCombo.SelectedValue);
-            MarkActiveCategory();
-            LoadProducts();
-        };
-        layout.Controls.Add(_categoryCombo, 2, 0);
+        _category.Dock = DockStyle.Fill; _category.Margin = new Padding(0, 4, 10, 4);
+        _category.SelectedIndexChanged += (s, e) => { if (!_loading) LoadProducts(); };
+        _stockFilter.Dock = DockStyle.Fill; _stockFilter.Margin = new Padding(0, 4, 10, 4);
+        _stockFilter.SelectedIndexChanged += (s, e) => { if (!_loading) LoadProducts(); };
 
-        Button add = Theme.ActionButton("+ Add Product", "add", true);
-        add.Dock = DockStyle.Fill;
-        add.AutoSize = false;
-        add.Margin = new Padding(0, 5, 0, 5);
-        add.Click += AddProduct;
+        Button add = MakeBtn("+ Add Product", true); add.Click += AddProduct;
+        Button edit = MakeBtn("Edit", false); edit.Click += EditProduct;
+        Button restock = MakeBtn("Receive Stock", false); restock.Click += RestockSelected;
+
+        layout.Controls.Add(_search, 0, 0);
+        layout.Controls.Add(_category, 1, 0);
+        layout.Controls.Add(_stockFilter, 2, 0);
         layout.Controls.Add(add, 3, 0);
-
+        layout.Controls.Add(edit, 4, 0);
+        layout.Controls.Add(restock, 5, 0);
         toolbar.Controls.Add(layout);
         return toolbar;
     }
 
-    private void LoadCategories()
+    private static Button MakeBtn(string text, bool primary)
     {
-        _loadingCategories = true;
-        _categoryList.Controls.Clear();
-
-        DataTable table = Database.Query(@"SELECT 0 AS Id, 'All Products (' || (SELECT COUNT(*) FROM Products) || ')' AS Name
-                                           UNION ALL
-                                           SELECT c.Id, c.Name || ' (' || COUNT(p.Id) || ')'
-                                           FROM Categories c LEFT JOIN Products p ON p.CategoryId = c.Id
-                                           GROUP BY c.Id ORDER BY Id");
-        _categoryCombo.DataSource = table;
-        _categoryCombo.DisplayMember = "Name";
-        _categoryCombo.ValueMember = "Id";
-        _categoryCombo.SelectedValue = _categoryId;
-
-        foreach (DataRow row in table.Rows)
-        {
-            int id = Convert.ToInt32(row["Id"]);
-            Button button = new Button
-            {
-                Text = "  " + row["Name"],
-                Font = Theme.UiFont,
-                FlatStyle = FlatStyle.Flat,
-                BackColor = id == _categoryId ? Theme.Maroon : Theme.Paper,
-                ForeColor = id == _categoryId ? Color.White : Theme.Ink,
-                TextAlign = ContentAlignment.MiddleLeft,
-                Size = new Size(176, 34),
-                Margin = new Padding(0, 0, 0, 6),
-                Cursor = Cursors.Hand,
-                Tag = id
-            };
-            button.FlatAppearance.BorderSize = 0;
-            button.FlatAppearance.MouseOverBackColor = id == _categoryId ? Theme.MaroonDark : Theme.PrimarySoft;
-            button.Click += (s, e) =>
-            {
-                _categoryId = id;
-                _categoryCombo.SelectedValue = id;
-                MarkActiveCategory();
-                LoadProducts();
-            };
-            _categoryList.Controls.Add(button);
-        }
-
-        _loadingCategories = false;
+        Button b = Theme.ActionButton(text, primary ? "add" : "product", primary);
+        b.Dock = DockStyle.Fill;
+        b.AutoSize = false;
+        b.MinimumSize = new Size(0, 0);
+        b.Margin = new Padding(0, 2, 8, 2);
+        return b;
     }
 
-    private void MarkActiveCategory()
+    private Control BuildGrid()
     {
-        foreach (Control control in _categoryList.Controls)
-        {
-            if (control is not Button button || button.Tag is not int id) continue;
-            bool active = id == _categoryId;
-            button.BackColor = active ? Theme.Maroon : Theme.Paper;
-            button.ForeColor = active ? Color.White : Theme.Ink;
-            button.FlatAppearance.MouseOverBackColor = active ? Theme.MaroonDark : Theme.PrimarySoft;
-        }
+        Panel host = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Padding = new Padding(16, 0, 16, 0), Margin = Padding.Empty };
+        Theme.StyleGrid(_grid);
+        _grid.Dock = DockStyle.Fill;
+        _grid.Margin = Padding.Empty;
+        _grid.RowTemplate.Height = 34;
+        _grid.ColumnHeadersHeight = 36;
+        _grid.AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.None;
+        _grid.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
+        _grid.MultiSelect = false;
+        _grid.AllowUserToResizeRows = false;
+
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Name", HeaderText = "Product", FillWeight = 24, AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill, MinimumWidth = 160, ReadOnly = true });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Sku", HeaderText = "SKU", Width = 95, ReadOnly = true });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Barcode", HeaderText = "Barcode", Width = 110, ReadOnly = true });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Category", HeaderText = "Category", Width = 120, ReadOnly = true });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Price", HeaderText = "Price", Width = 95, ReadOnly = true, DefaultCellStyle = RightCell() });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Cost", HeaderText = "Cost", Width = 85, ReadOnly = true, DefaultCellStyle = RightCell() });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Margin", HeaderText = "Margin", Width = 75, ReadOnly = true, DefaultCellStyle = RightCell() });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Stock", HeaderText = "Stock", Width = 70, ReadOnly = true, DefaultCellStyle = RightCell() });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Status", HeaderText = "Status", Width = 100, ReadOnly = true });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Actions", HeaderText = "Actions", Width = 120, ReadOnly = true });
+
+        _grid.CellPainting += GridCellPainting;
+        _grid.CellMouseClick += GridCellMouseClick;
+        _grid.CellDoubleClick += (s, e) => { if (e.RowIndex >= 0) EditProduct(s, EventArgs.Empty); };
+        host.Controls.Add(_grid);
+        return host;
+    }
+
+    private static DataGridViewCellStyle RightCell() => new DataGridViewCellStyle { Alignment = DataGridViewContentAlignment.MiddleRight };
+
+    private Control BuildFooter()
+    {
+        Panel footer = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Padding = new Padding(16, 0, 16, 0), Margin = Padding.Empty };
+        _summary.AutoSize = false;
+        footer.Controls.Add(_summary);
+        return footer;
+    }
+
+    private void LoadFilters()
+    {
+        _loading = true;
+        _category.Items.Clear();
+        _category.Items.Add(new Category { Id = 0, Name = "All categories" });
+        foreach (Category c in Database.GetCategories()) _category.Items.Add(c);
+        _category.DisplayMember = "Name";
+        _category.SelectedIndex = 0;
+
+        _stockFilter.Items.Clear();
+        _stockFilter.Items.AddRange(new object[] { "All stock", "In stock", "Low stock", "Out of stock" });
+        _stockFilter.SelectedIndex = 0;
+        _loading = false;
     }
 
     private void LoadProducts()
     {
+        int categoryId = (_category.SelectedItem as Category)?.Id ?? 0;
+        string search = _search.Text.Trim();
+        List<Product> products = Database.GetProducts(search, categoryId);
+
+        string stockFilter = _stockFilter.SelectedItem?.ToString() ?? "All stock";
+        if (stockFilter == "In stock") products = products.Where(p => p.StockLevel > 0 && p.StockLevel >= 5).ToList();
+        else if (stockFilter == "Low stock") products = products.Where(p => p.StockLevel > 0 && p.StockLevel < 5).ToList();
+        else if (stockFilter == "Out of stock") products = products.Where(p => p.StockLevel <= 0).ToList();
+
         _grid.Rows.Clear();
-        System.Collections.Generic.List<Product> products = Database.GetProducts(_search.Text.Trim(), _categoryId);
-        foreach (Product product in products)
+        foreach (Product p in products)
         {
-            int row = _grid.Rows.Add(
-                product.Name,
-                product.Sku,
-                product.CategoryName,
-                Theme.Money(product.Price),
-                product.StockLevel.ToString(),
-                StatusText(product),
-                "Edit   Delete");
-            _grid.Rows[row].Tag = product;
-            if (product.StockLevel == 0)
-                _grid.Rows[row].DefaultCellStyle.BackColor = Color.FromArgb(0xFE, 0xF2, 0xF2);
-            else if (product.StockLevel < 5)
-                _grid.Rows[row].DefaultCellStyle.BackColor = Color.FromArgb(0xFF, 0xF7, 0xED);
+            decimal margin = p.Price > 0 ? Math.Round((p.Price - p.Cost) / p.Price * 100m, 1) : 0m;
+            int row = _grid.Rows.Add(p.Name, p.Sku, p.Barcode, p.CategoryName, Theme.Money(p.Price), Theme.Money(p.Cost), margin.ToString("0.#") + "%", p.StockLevel.ToString(), StatusText(p), "Edit  Del");
+            _grid.Rows[row].Tag = p;
+            if (p.StockLevel == 0) _grid.Rows[row].DefaultCellStyle.BackColor = Color.FromArgb(254, 242, 242);
+            else if (p.StockLevel < 5) _grid.Rows[row].DefaultCellStyle.BackColor = Color.FromArgb(255, 247, 237);
         }
-        _count.Text = products.Count + " product(s) | Green = In Stock, Orange = Low Stock, Red = Out of Stock";
+
+        int total = products.Count;
+        int active = products.Count(p => p.IsActive);
+        int low = products.Count(p => p.StockLevel > 0 && p.StockLevel < 5);
+        int outOf = products.Count(p => p.StockLevel <= 0);
+        decimal value = products.Sum(p => p.Cost * p.StockLevel);
+        _totalLbl.Text = total.ToString();
+        _activeLbl.Text = active.ToString();
+        _lowLbl.Text = low.ToString();
+        _outLbl.Text = outOf.ToString();
+        _valueLbl.Text = Theme.Money(value);
+        _summary.Text = $"{total} product(s) shown | Value {Theme.Money(value)} | Green = In Stock, Orange = Low Stock, Red = Out of Stock";
     }
 
-    private static string StatusText(Product product)
+    private static string StatusText(Product p)
     {
-        if (product.StockLevel == 0) return "Out of Stock";
-        if (product.StockLevel < 5) return "Low Stock";
+        if (p.StockLevel == 0) return "Out of Stock";
+        if (p.StockLevel < 5) return "Low Stock";
         return "In Stock";
     }
 
     private void GridCellPainting(object sender, DataGridViewCellPaintingEventArgs e)
     {
         if (e.RowIndex < 0 || e.ColumnIndex < 0) return;
-
-        string header = _grid.Columns[e.ColumnIndex].HeaderText;
+        string header = _grid.Columns[e.ColumnIndex].Name;
         if (header != "Status" && header != "Actions") return;
-
         e.PaintBackground(e.CellBounds, true);
         e.Handled = true;
 
         if (header == "Status")
         {
-            Product product = _grid.Rows[e.RowIndex].Tag as Product;
-            if (product == null) return;
-            Color fill = product.StockLevel == 0 ? Theme.Danger : product.StockLevel < 5 ? Theme.Warning : Theme.Success;
-            Rectangle pill = new Rectangle(e.CellBounds.X + 12, e.CellBounds.Y + 7, e.CellBounds.Width - 24, 20);
+            Product p = _grid.Rows[e.RowIndex].Tag as Product;
+            if (p == null) return;
+            Color fill = p.StockLevel == 0 ? Theme.Danger : p.StockLevel < 5 ? Theme.Warning : Theme.Success;
+            Rectangle pill = new Rectangle(e.CellBounds.X + 8, e.CellBounds.Y + 7, e.CellBounds.Width - 16, 20);
             using GraphicsPath path = RoundedPath(pill, 10);
             using SolidBrush brush = new SolidBrush(fill);
             e.Graphics.FillPath(brush, path);
-            TextRenderer.DrawText(e.Graphics, StatusText(product), Theme.TinyFont, pill, Color.White,
-                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+            TextRenderer.DrawText(e.Graphics, StatusText(p), Theme.TinyFont, pill, Color.White, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
             return;
         }
 
-        Rectangle left = new Rectangle(e.CellBounds.X + 6, e.CellBounds.Y + 6, 56, 22);
-        Rectangle right = new Rectangle(e.CellBounds.X + 68, e.CellBounds.Y + 6, 56, 22);
-        using (SolidBrush edit = new SolidBrush(Theme.PrimarySoft))
-            e.Graphics.FillRectangle(edit, left);
-        using (SolidBrush delete = new SolidBrush(Color.FromArgb(0xFE, 0xE8, 0xE6)))
-            e.Graphics.FillRectangle(delete, right);
-        TextRenderer.DrawText(e.Graphics, "Edit", Theme.TinyFont, left, Theme.Maroon,
-            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
-        TextRenderer.DrawText(e.Graphics, "Delete", Theme.TinyFont, right, Theme.Danger,
-            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+        Rectangle left = new Rectangle(e.CellBounds.X + 6, e.CellBounds.Y + 6, 46, 22);
+        Rectangle right = new Rectangle(e.CellBounds.X + 58, e.CellBounds.Y + 6, 46, 22);
+        using (SolidBrush b = new SolidBrush(Theme.PrimarySoft)) e.Graphics.FillRectangle(b, left);
+        using (SolidBrush b = new SolidBrush(Color.FromArgb(254, 232, 230))) e.Graphics.FillRectangle(b, right);
+        TextRenderer.DrawText(e.Graphics, "Edit", Theme.TinyFont, left, Theme.Maroon, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+        TextRenderer.DrawText(e.Graphics, "Del", Theme.TinyFont, right, Theme.Danger, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
     }
 
     private void GridCellMouseClick(object sender, DataGridViewCellMouseEventArgs e)
     {
         if (e.RowIndex < 0 || e.ColumnIndex < 0) return;
-        if (_grid.Columns[e.ColumnIndex].HeaderText != "Actions") return;
-        Product product = _grid.Rows[e.RowIndex].Tag as Product;
-        if (product == null) return;
-
+        if (_grid.Columns[e.ColumnIndex].Name != "Actions") return;
+        Product p = _grid.Rows[e.RowIndex].Tag as Product;
+        if (p == null) return;
         _grid.Rows[e.RowIndex].Selected = true;
-        if (e.X < 64) EditProduct(sender, e);
-        else DeleteProduct(sender, e);
+        if (e.X < 54) EditProduct(sender, EventArgs.Empty);
+        else DeleteProduct(sender, EventArgs.Empty);
     }
 
     private Product SelectedProduct()
@@ -366,62 +284,38 @@ public sealed class ProductsForm : Form
     private void AddProduct(object sender, EventArgs e)
     {
         using ProductEditForm dialog = new ProductEditForm();
-        if (dialog.ShowDialog(this) == DialogResult.OK)
-        {
-            LoadCategories();
-            LoadProducts();
-        }
+        if (dialog.ShowDialog(this) == DialogResult.OK) { LoadFilters(); LoadProducts(); }
     }
 
     private void EditProduct(object sender, EventArgs e)
     {
-        Product product = SelectedProduct();
-        if (product == null)
-        {
-            MessageBox.Show("Select a product first.", "Edit Product", MessageBoxButtons.OK, MessageBoxIcon.Information);
-            return;
-        }
-        using ProductEditForm dialog = new ProductEditForm(product);
-        if (dialog.ShowDialog(this) == DialogResult.OK) LoadProducts();
+        Product p = SelectedProduct();
+        if (p == null) { MessageBox.Show("Select a product first.", "Edit Product", MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
+        using ProductEditForm dialog = new ProductEditForm(p);
+        if (dialog.ShowDialog(this) == DialogResult.OK) { LoadFilters(); LoadProducts(); }
     }
 
     private void RestockSelected(object sender, EventArgs e)
     {
-        Product product = SelectedProduct();
-        if (product == null)
-        {
-            MessageBox.Show("Select a product first.", "Receive Stock", MessageBoxButtons.OK, MessageBoxIcon.Information);
-            return;
-        }
-        MainForm.Current.OpenChild(new RestockForm(product.Id));
+        Product p = SelectedProduct();
+        if (p == null) { MessageBox.Show("Select a product first.", "Receive Stock", MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
+        MainForm.Current.OpenChild(new RestockForm(p.Id));
     }
 
     private void DeleteProduct(object sender, EventArgs e)
     {
-        Product product = SelectedProduct();
-        if (product == null)
-        {
-            MessageBox.Show("Select a product first.", "Delete Product", MessageBoxButtons.OK, MessageBoxIcon.Information);
-            return;
-        }
-
-        DialogResult answer = MessageBox.Show(
-            $"Delete '{product.Name}'? This cannot be undone.",
-            "Confirm Delete", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
-        if (answer != DialogResult.Yes) return;
-
+        Product p = SelectedProduct();
+        if (p == null) { MessageBox.Show("Select a product first.", "Delete Product", MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
+        if (MessageBox.Show($"Delete '{p.Name}'? This cannot be undone.", "Confirm Delete", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
         try
         {
-            Database.Execute("DELETE FROM Products WHERE Id = @id", command =>
-                command.Parameters.AddWithValue("@id", product.Id));
-            LoadCategories();
-            LoadProducts();
+            Database.Execute("DELETE FROM Products WHERE Id=@id", c => c.Parameters.AddWithValue("@id", p.Id));
+            AuditService.Log("Product", p.Id.ToString(), "Delete", AppSession.CashierName, "Deleted from products view");
+            LoadFilters(); LoadProducts();
         }
-        catch (Exception exception)
+        catch (Exception ex)
         {
-            MessageBox.Show(
-                "This product cannot be deleted because it is referenced by past transactions.\n\n" + exception.Message,
-                "Referential Integrity", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            MessageBox.Show("This product cannot be deleted because it is referenced by past transactions.\n\n" + ex.Message, "Referential Integrity", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
     }
 

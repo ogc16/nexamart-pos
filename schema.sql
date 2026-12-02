@@ -82,7 +82,7 @@ INSERT OR IGNORE INTO Settings(Key, Value) VALUES
     ('CurrencySymbol',  'KSh'),
     ('CurrencyCode',    'KES'),
     ('TaxRate',         '0.16'),
-    ('PaymentMethods',  'Cash,Mobile Money,Card,Bank Transfer'),
+    ('PaymentMethods',  'Cash,Mobile Money,Card,EBT/SNAP,Store Credit,Bank Transfer'),
     ('ReceiptFooter',   'Thank You'),
     ('LoyaltyPointValue', '1');
 
@@ -244,6 +244,9 @@ CREATE TABLE IF NOT EXISTS Promotions (
     TargetId    INTEGER NOT NULL DEFAULT 0,
     Value       REAL NOT NULL DEFAULT 0,
     MinQty      INTEGER NOT NULL DEFAULT 1,
+    MinAmount   REAL NOT NULL DEFAULT 0,
+    CouponCode  TEXT NOT NULL DEFAULT '',
+    Priority    INTEGER NOT NULL DEFAULT 0,
     StartAt     TEXT,
     EndAt       TEXT,
     IsActive    INTEGER NOT NULL DEFAULT 1
@@ -270,13 +273,14 @@ CREATE INDEX IF NOT EXISTS idx_payment_tx_sale ON PaymentTransactions(SaleId);
 CREATE INDEX IF NOT EXISTS idx_payment_tx_status ON PaymentTransactions(Status);
 
 CREATE TABLE IF NOT EXISTS Refunds (
-    Id        INTEGER PRIMARY KEY AUTOINCREMENT,
-    SaleId    INTEGER NOT NULL REFERENCES Sales(Id),
-    RefundNo  TEXT NOT NULL UNIQUE,
-    Total     REAL NOT NULL DEFAULT 0,
-    Reason    TEXT NOT NULL DEFAULT '',
-    Cashier   TEXT NOT NULL,
-    CreatedAt TEXT NOT NULL
+    Id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    SaleId       INTEGER NOT NULL REFERENCES Sales(Id),
+    RefundNo     TEXT NOT NULL UNIQUE,
+    Total        REAL NOT NULL DEFAULT 0,
+    Reason       TEXT NOT NULL DEFAULT '',
+    Cashier      TEXT NOT NULL,
+    RefundMethod TEXT NOT NULL DEFAULT 'Original',
+    CreatedAt    TEXT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS RefundItems (
@@ -287,6 +291,18 @@ CREATE TABLE IF NOT EXISTS RefundItems (
     Quantity  INTEGER NOT NULL CHECK (Quantity > 0),
     Amount    REAL NOT NULL DEFAULT 0,
     Restock   INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE TABLE IF NOT EXISTS StoreCredits (
+    Id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    CustomerId INTEGER NOT NULL DEFAULT 0,
+    Code       TEXT NOT NULL UNIQUE,
+    Amount     REAL NOT NULL DEFAULT 0,
+    Balance    REAL NOT NULL DEFAULT 0,
+    Reason     TEXT NOT NULL DEFAULT '',
+    CreatedAt  TEXT NOT NULL,
+    UpdatedAt  TEXT NOT NULL,
+    IsActive   INTEGER NOT NULL DEFAULT 1
 );
 
 CREATE TABLE IF NOT EXISTS SyncOutbox (

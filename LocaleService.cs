@@ -25,7 +25,7 @@ public static class LocaleService
     public static bool LoyaltyEnabled { get; private set; } = true;
     public static decimal LoyaltyPointValue { get; private set; } = 1m;
     public static IReadOnlyList<string> PaymentMethods { get; private set; } =
-        new[] { "Cash", "Mobile Money", "Card", "Bank Transfer" };
+        new[] { "Cash", "Mobile Money", "Card", "EBT/SNAP", "Store Credit", "Bank Transfer" };
 
     public static string TaxLabel =>
         "VAT " + (TaxRate * 100m).ToString("0.##", Culture) + "%";

@@ -100,6 +100,27 @@ public static class Database
         TryExecute("ALTER TABLE HeldSaleItems ADD COLUMN MinAge INTEGER NOT NULL DEFAULT 0;");
         TryExecute("ALTER TABLE HeldSaleItems ADD COLUMN IsSnapEligible INTEGER NOT NULL DEFAULT 1;");
 
+        // Promotion extensions
+        TryExecute("ALTER TABLE Promotions ADD COLUMN MinAmount REAL NOT NULL DEFAULT 0;");
+        TryExecute("ALTER TABLE Promotions ADD COLUMN CouponCode TEXT NOT NULL DEFAULT '';");
+        TryExecute("ALTER TABLE Promotions ADD COLUMN Priority INTEGER NOT NULL DEFAULT 0;");
+
+        // Refund extensions
+        TryExecute("ALTER TABLE Refunds ADD COLUMN RefundMethod TEXT NOT NULL DEFAULT 'Original';");
+
+        // Store credits
+        TryExecute(@"CREATE TABLE IF NOT EXISTS StoreCredits (
+            Id INTEGER PRIMARY KEY AUTOINCREMENT,
+            CustomerId INTEGER NOT NULL DEFAULT 0,
+            Code TEXT NOT NULL UNIQUE,
+            Amount REAL NOT NULL DEFAULT 0,
+            Balance REAL NOT NULL DEFAULT 0,
+            Reason TEXT NOT NULL DEFAULT '',
+            CreatedAt TEXT NOT NULL,
+            UpdatedAt TEXT NOT NULL,
+            IsActive INTEGER NOT NULL DEFAULT 1
+        );");
+
         // Settings defaults for new features
         TryExecute("INSERT OR IGNORE INTO Settings(Key, Value) VALUES('StoreState', 'CA');");
         TryExecute("INSERT OR IGNORE INTO Settings(Key, Value) VALUES('StoreCity', '');");

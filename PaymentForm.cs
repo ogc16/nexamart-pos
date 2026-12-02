@@ -43,7 +43,7 @@ public sealed class PaymentForm : Form
     private readonly Button _complete = new Button();
     private string _method = "Cash";
 
-    public PaymentForm(decimal total, string cashier, bool stockOverride = false)
+    public PaymentForm(decimal total, string cashier, bool stockOverride = false, string preselectMethod = null, bool exactAmount = false)
     {
         _total = Math.Round(total, 2);
         _cashier = string.IsNullOrWhiteSpace(cashier) ? AppSession.CashierName : cashier;
@@ -66,8 +66,13 @@ public sealed class PaymentForm : Form
         };
 
         BuildInterface();
-        if (LocaleService.PaymentMethods.Count > 0)
-            SelectMethod(LocaleService.PaymentMethods[0]);
+        string initial = !string.IsNullOrWhiteSpace(preselectMethod) ? preselectMethod : (LocaleService.PaymentMethods.Count > 0 ? LocaleService.PaymentMethods[0] : "Cash");
+        SelectMethod(initial);
+        if (exactAmount)
+        {
+            _amount.Text = _total.ToString("0.00", CultureInfo.InvariantCulture);
+            _amount.SelectionStart = _amount.TextLength;
+        }
         UpdateSummary();
         ActiveControl = _amount;
         Shown += (s, e) => _amount.Focus();
@@ -282,7 +287,7 @@ public sealed class PaymentForm : Form
             Margin = new Padding(0)
         };
         right.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));
-        right.RowStyles.Add(new RowStyle(SizeType.Absolute, 100));
+        right.RowStyles.Add(new RowStyle(SizeType.Absolute, 132));
         right.RowStyles.Add(new RowStyle(SizeType.Absolute, 92));
         right.RowStyles.Add(new RowStyle(SizeType.Absolute, 58));
         right.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
@@ -303,17 +308,18 @@ public sealed class PaymentForm : Form
         {
             Dock = DockStyle.Fill,
             ColumnCount = 2,
-            RowCount = 2,
+            RowCount = 3,
             BackColor = Theme.Background,
             Margin = new Padding(0, 0, 0, 8)
         };
         methods.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
         methods.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
-        methods.RowStyles.Add(new RowStyle(SizeType.Percent, 50F));
-        methods.RowStyles.Add(new RowStyle(SizeType.Percent, 50F));
+        methods.RowStyles.Add(new RowStyle(SizeType.Percent, 33.33F));
+        methods.RowStyles.Add(new RowStyle(SizeType.Percent, 33.33F));
+        methods.RowStyles.Add(new RowStyle(SizeType.Percent, 33.34F));
 
         IReadOnlyList<string> available = LocaleService.PaymentMethods;
-        for (int i = 0; i < 4; i++)
+        for (int i = 0; i < 6; i++)
         {
             string label = i < available.Count ? available[i] : string.Empty;
             Button button = new Button
@@ -444,7 +450,7 @@ public sealed class PaymentForm : Form
             { "7", "8", "9" },
             { "4", "5", "6" },
             { "1", "2", "3" },
-            { "0", ".", "←" },
+            { "0", ".", "Ã¢â€ Â" },
             { "C", "00", "Exact" }
         };
 
@@ -477,7 +483,7 @@ public sealed class PaymentForm : Form
     private void PressKey(string key)
     {
         if (key == "C") { _amount.Clear(); return; }
-        if (key == "←")
+        if (key == "Ã¢â€ Â")
         {
             if (_amount.TextLength > 0)
                 _amount.Text = _amount.Text.Substring(0, _amount.TextLength - 1);
@@ -514,7 +520,9 @@ public sealed class PaymentForm : Form
         }
         _reference.PlaceholderText = PosSaleService.IsCash(_method)
             ? "Cash received (change is calculated)"
-            : "Reference (optional)";
+            : string.Equals(_method, "Store Credit", StringComparison.OrdinalIgnoreCase)
+                ? "Store credit code (required)"
+                : "Reference (optional)";
     }
 
     private void AddPaymentClicked(object sender, EventArgs e)
@@ -535,6 +543,18 @@ public sealed class PaymentForm : Form
 
         try
         {
+            if (string.Equals(_method, "Store Credit", StringComparison.OrdinalIgnoreCase) && string.IsNullOrWhiteSpace(_reference.Text))
+            {
+                SetStatus("Enter store credit code in Reference.", Theme.Danger);
+                return;
+            }
+            if (string.Equals(_method, "Store Credit", StringComparison.OrdinalIgnoreCase))
+            {
+                var sc = StoreCreditService.FindActiveByCode(_reference.Text.Trim());
+                if (sc == null || sc.Balance <= 0.009m) { SetStatus("Store credit not found or empty.", Theme.Danger); return; }
+                entered = Math.Min(entered, sc.Balance);
+                _amount.Text = entered.ToString("0.00", CultureInfo.InvariantCulture);
+            }
             PaymentLine line = PosSaleService.AllocatePayment(_method, entered, remaining);
             line.Reference = _reference.Text.Trim();
             _payments.Add(line);

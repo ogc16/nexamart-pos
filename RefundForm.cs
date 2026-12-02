@@ -12,6 +12,7 @@ public sealed class RefundForm : Form
     private readonly long _saleId;
     private readonly DataGridView _grid = new DataGridView { Dock = DockStyle.Fill, AutoGenerateColumns = false, AllowUserToAddRows = false };
     private readonly TextBox _reason = new TextBox { Dock = DockStyle.Fill, PlaceholderText = "Reason for refund (required)" };
+    private readonly ComboBox _method = new ComboBox { Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.UiFont };
     private readonly Label _info = new Label { Dock = DockStyle.Top, Height = 30, Font = Theme.Sans(10F, FontStyle.Bold), ForeColor = Theme.Ink, Padding = new Padding(12, 6, 0, 0) };
 
     public string RefundNo { get; private set; } = string.Empty;
@@ -26,6 +27,8 @@ public sealed class RefundForm : Form
         BackColor = Theme.Background;
 
         _info.Text = "Select quantities to refund for " + invoice + ". Partial returns supported.";
+        _method.Items.AddRange(new object[] { "Original", "Cash", "Card", "Mobile Money", "EBT/SNAP", "Store Credit" });
+        _method.SelectedIndex = 0;
         Controls.Add(BuildBottom());
         Controls.Add(BuildGrid());
         Controls.Add(_info);
@@ -50,16 +53,22 @@ public sealed class RefundForm : Form
 
     private Control BuildBottom()
     {
-        Panel bottom = new Panel { Dock = DockStyle.Bottom, Height = 90, BackColor = Color.White, Padding = new Padding(12) };
-        Panel reasonRow = new Panel { Dock = DockStyle.Top, Height = 34 };
-        reasonRow.Controls.Add(_reason);
+        Panel bottom = new Panel { Dock = DockStyle.Bottom, Height = 110, BackColor = Color.White, Padding = new Padding(12) };
+        TableLayoutPanel row = new TableLayoutPanel { Dock = DockStyle.Top, Height = 56, ColumnCount = 2, RowCount = 2 };
+        row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 70));
+        row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 30));
+        row.Controls.Add(new Label { Text = "Reason", AutoSize = true, ForeColor = Theme.Muted, Font = Theme.SmallFont }, 0, 0);
+        row.Controls.Add(new Label { Text = "Refund method", AutoSize = true, ForeColor = Theme.Muted, Font = Theme.SmallFont }, 1, 0);
+        _reason.Dock = DockStyle.Fill; _method.Dock = DockStyle.Fill;
+        row.Controls.Add(_reason, 0, 1);
+        row.Controls.Add(_method, 1, 1);
         FlowLayoutPanel actions = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 40, FlowDirection = FlowDirection.RightToLeft };
         Button cancel = Theme.ActionButton("Cancel", "delete"); cancel.Click += (s, e) => DialogResult = DialogResult.Cancel;
         Button ok = Theme.ActionButton("Refund Selected", "save", true); ok.Click += (s, e) => Submit();
         actions.Controls.Add(cancel);
         actions.Controls.Add(ok);
         bottom.Controls.Add(actions);
-        bottom.Controls.Add(reasonRow);
+        bottom.Controls.Add(row);
         return bottom;
     }
 
@@ -106,7 +115,7 @@ public sealed class RefundForm : Form
                     Restock = Convert.ToBoolean(row.Cells["Restock"].Value)
                 });
             }
-            RefundNo = RefundService.RefundItems(_saleId, requests, _reason.Text.Trim(), AppSession.CashierName);
+            RefundNo = RefundService.RefundItems(_saleId, requests, _reason.Text.Trim(), AppSession.CashierName, _method.SelectedItem?.ToString() ?? "Original");
             DialogResult = DialogResult.OK;
             Close();
         }

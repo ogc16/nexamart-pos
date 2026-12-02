@@ -167,6 +167,11 @@ public class Promotion
     public int TargetId { get; set; }
     public decimal Value { get; set; }
     public int MinQty { get; set; } = 1;
+    public decimal MinAmount { get; set; }
+    public string CouponCode { get; set; } = string.Empty;
+    public int Priority { get; set; }
+    public DateTime? StartAt { get; set; }
+    public DateTime? EndAt { get; set; }
     public bool IsActive { get; set; } = true;
 }
 
@@ -178,5 +183,6 @@ public class RefundRecord
     public decimal Total { get; set; }
     public string Reason { get; set; } = string.Empty;
     public string Cashier { get; set; } = string.Empty;
+    public string RefundMethod { get; set; } = "Original";
     public DateTime CreatedAt { get; set; }
 }
