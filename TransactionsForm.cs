@@ -312,8 +312,7 @@ public sealed class TransactionsForm : Form
         Button refund = Theme.ActionButton("Refund", "delete");
         refund.AutoSize = false;
         refund.Size = new Size(104, 34);
-        refund.Click += (s, e) => MessageBox.Show("Refunds are processed at the counter terminal.", "Refund",
-            MessageBoxButtons.OK, MessageBoxIcon.Information);
+        refund.Click += (s, e) => RefundSelected();
         actions.Controls.Add(receipt);
         actions.Controls.Add(reprint);
         actions.Controls.Add(refund);
@@ -530,6 +529,30 @@ public sealed class TransactionsForm : Form
                 line["Quantity"].ToString(),
                 Theme.Money(Convert.ToDecimal(line["UnitPrice"])),
                 Theme.Money(Convert.ToDecimal(line["LineTotal"])));
+        }
+    }
+
+    private static string Prompt(string label, string defaultValue = "")
+    {
+        using Form form = new Form { Text = "Refund", Width = 420, Height = 160, StartPosition = FormStartPosition.CenterParent, FormBorderStyle = FormBorderStyle.FixedDialog, MinimizeBox = false, MaximizeBox = false };
+        Label l = new Label { Text = label, Left = 12, Top = 12, Width = 380 };
+        TextBox t = new TextBox { Left = 12, Top = 36, Width = 380, Text = defaultValue };
+        Button ok = new Button { Text = "OK", DialogResult = DialogResult.OK, Left = 226, Width = 80, Top = 72 };
+        Button cancel = new Button { Text = "Cancel", DialogResult = DialogResult.Cancel, Left = 312, Width = 80, Top = 72 };
+        form.Controls.AddRange(new Control[] { l, t, ok, cancel });
+        form.AcceptButton = ok; form.CancelButton = cancel;
+        return form.ShowDialog() == DialogResult.OK ? t.Text.Trim() : string.Empty;
+    }
+
+    private void RefundSelected()
+    {
+        if (_selectedSaleId <= 0) { MessageBox.Show("Select a sale first.", "Refund", MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
+        if (!AppSession.IsAdmin) { MessageBox.Show("Manager/Admin approval required for refunds.", "Refund", MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
+        using RefundForm form = new RefundForm(_selectedSaleId, _selectedInvoice ?? "");
+        if (form.ShowDialog(this) == DialogResult.OK)
+        {
+            MessageBox.Show("Refund completed: " + form.RefundNo, "Refund", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            ApplyFilter();
         }
     }
 

@@ -12,6 +12,7 @@ public sealed class SaleTotals
     public decimal Discount { get; set; }
     public decimal Taxable { get; set; }
     public decimal Tax { get; set; }
+    public decimal Deposit { get; set; }
     public decimal Total { get; set; }
 }
 
@@ -53,28 +54,33 @@ public static class PosSaleService
 {
     public static SaleTotals Calculate(IReadOnlyList<CartLine> cart, decimal discount)
     {
-        decimal subtotal = 0m;
-        if (cart != null)
-        {
-            foreach (CartLine line in cart)
-            {
-                if (line == null || line.Quantity <= 0) continue;
-                subtotal += line.LineTotal;
-            }
-        }
+        List<CartLine> lines = (cart ?? Array.Empty<CartLine>()).Where(l => l != null && l.Quantity > 0).ToList();
+        PromotionService.Apply(lines);
+        TaxService.ApplyTaxes(lines);
 
-        subtotal = Money(subtotal);
-        discount = Money(Math.Min(Math.Max(discount, 0m), subtotal));
-        decimal taxable = Money(subtotal - discount);
-        decimal tax = Money(taxable * LocaleService.TaxRate);
+        decimal subtotal = Money(lines.Sum(line => line.UnitPrice * line.Quantity));
+        decimal lineDiscount = Money(lines.Sum(line => line.Discount));
+        decimal cartDiscount = Money(Math.Min(Math.Max(discount, 0m), Math.Max(0m, subtotal - lineDiscount)));
+        decimal totalDiscount = Money(lineDiscount + cartDiscount);
+        decimal taxable = Money(Math.Max(0m, subtotal - totalDiscount));
+        decimal tax = Money(lines.Sum(line => line.Tax));
+        decimal deposit = Money(lines.Sum(line => line.Deposit));
+
+        // If cart-level discount exists, scale tax proportionally for simplicity.
+        if (cartDiscount > 0.009m && subtotal - lineDiscount > 0.009m)
+        {
+            decimal factor = Math.Max(0m, taxable) / (subtotal - lineDiscount);
+            tax = Money(lines.Sum(line => line.Tax) * factor);
+        }
 
         return new SaleTotals
         {
             SubTotal = subtotal,
-            Discount = discount,
+            Discount = totalDiscount,
             Taxable = taxable,
             Tax = tax,
-            Total = Money(taxable + tax)
+            Deposit = deposit,
+            Total = Money(taxable + tax + deposit)
         };
     }
 
@@ -151,14 +157,22 @@ public static class PosSaleService
         decimal discount,
         IReadOnlyList<PaymentLine> payments,
         bool allowStockOverride,
-        string overrideReason = "")
+        string overrideReason = "",
+        int registerId = 1,
+        int shiftId = 0,
+        bool ageVerified = false)
     {
         if (cart == null || cart.Count == 0)
             throw new InvalidOperationException("The cart is empty.");
         if (cart.Any(line => line == null || line.Quantity <= 0))
             throw new InvalidOperationException("Every cart line needs a quantity of at least one.");
 
-        SaleTotals totals = Calculate(cart, discount);
+        List<CartLine> lines = cart.Where(l => l != null && l.Quantity > 0).Select(CloneLine).ToList();
+        PromotionService.Apply(lines);
+        TaxService.ApplyTaxes(lines);
+        EnforceAgeRestriction(lines, ageVerified);
+
+        SaleTotals totals = Calculate(lines, discount);
         List<PaymentLine> applied = NormalizePayments(payments);
         decimal paid = Money(applied.Sum(payment => payment.Amount));
         decimal change = Money(applied.Sum(payment => payment.Change));
@@ -185,8 +199,8 @@ public static class PosSaleService
             using (SqliteCommand sale = connection.CreateCommand())
             {
                 sale.Transaction = transaction;
-                sale.CommandText = @"INSERT INTO Sales(InvoiceNo, CustomerId, SaleDate, SubTotal, Tax, Discount, Total, PaymentMethod, Cashier)
-                                     VALUES(@invoice, @customer, @date, @subtotal, @tax, @discount, @total, @payment, @cashier);
+                sale.CommandText = @"INSERT INTO Sales(InvoiceNo, CustomerId, SaleDate, SubTotal, Tax, Discount, Total, PaymentMethod, Cashier, RegisterId, ShiftId, Status, RefundedTotal)
+                                     VALUES(@invoice, @customer, @date, @subtotal, @tax, @discount, @total, @payment, @cashier, @register, @shift, 'Completed', 0);
                                      SELECT last_insert_rowid();";
                 sale.Parameters.AddWithValue("@invoice", invoice);
                 sale.Parameters.AddWithValue("@customer", customerId);
@@ -197,10 +211,12 @@ public static class PosSaleService
                 sale.Parameters.AddWithValue("@total", totals.Total);
                 sale.Parameters.AddWithValue("@payment", methodSummary);
                 sale.Parameters.AddWithValue("@cashier", string.IsNullOrWhiteSpace(cashier) ? "Admin" : cashier);
+                sale.Parameters.AddWithValue("@register", registerId);
+                sale.Parameters.AddWithValue("@shift", shiftId);
                 saleId = Convert.ToInt64(sale.ExecuteScalar());
             }
 
-            foreach (CartLine line in cart)
+            foreach (CartLine line in lines)
             {
                 bool overrideUsed = DeductStock(connection, transaction, line, saleId,
                     allowStockOverride, cashier, overrideReason, now);
@@ -208,14 +224,19 @@ public static class PosSaleService
                 using (SqliteCommand item = connection.CreateCommand())
                 {
                     item.Transaction = transaction;
-                    item.CommandText = @"INSERT INTO SaleItems(SaleId, ProductId, ProductName, UnitPrice, Quantity, LineTotal)
-                                         VALUES(@sale, @product, @name, @price, @qty, @total)";
+                    item.CommandText = @"INSERT INTO SaleItems(SaleId, ProductId, ProductName, UnitPrice, Quantity, LineTotal, Discount, Tax, Deposit, PromoName, CostAtSale)
+                                         VALUES(@sale, @product, @name, @price, @qty, @total, @discount, @tax, @deposit, @promo, @cost)";
                     item.Parameters.AddWithValue("@sale", saleId);
                     item.Parameters.AddWithValue("@product", line.ProductId);
                     item.Parameters.AddWithValue("@name", line.ProductName);
                     item.Parameters.AddWithValue("@price", line.UnitPrice);
                     item.Parameters.AddWithValue("@qty", line.Quantity);
                     item.Parameters.AddWithValue("@total", line.LineTotal);
+                    item.Parameters.AddWithValue("@discount", line.Discount);
+                    item.Parameters.AddWithValue("@tax", line.Tax);
+                    item.Parameters.AddWithValue("@deposit", line.Deposit);
+                    item.Parameters.AddWithValue("@promo", line.PromoName ?? string.Empty);
+                    item.Parameters.AddWithValue("@cost", line.CostAtSale);
                     item.ExecuteNonQuery();
                 }
 
@@ -233,20 +254,29 @@ public static class PosSaleService
                 }
             }
 
+            IPaymentGateway gateway = new InternalPaymentGateway();
             foreach (PaymentLine payment in applied)
             {
-                using SqliteCommand insert = connection.CreateCommand();
-                insert.Transaction = transaction;
-                insert.CommandText = @"INSERT INTO Payments(SaleId, Method, Amount, Tendered, Change, Reference, CreatedAt)
-                                       VALUES(@sale, @method, @amount, @tendered, @change, @reference, @date)";
-                insert.Parameters.AddWithValue("@sale", saleId);
-                insert.Parameters.AddWithValue("@method", payment.Method);
-                insert.Parameters.AddWithValue("@amount", payment.Amount);
-                insert.Parameters.AddWithValue("@tendered", payment.Tendered);
-                insert.Parameters.AddWithValue("@change", payment.Change);
-                insert.Parameters.AddWithValue("@reference", payment.Reference ?? string.Empty);
-                insert.Parameters.AddWithValue("@date", now);
-                insert.ExecuteNonQuery();
+                long paymentId;
+                using (SqliteCommand insert = connection.CreateCommand())
+                {
+                    insert.Transaction = transaction;
+                    insert.CommandText = @"INSERT INTO Payments(SaleId, Method, Amount, Tendered, Change, Reference, CreatedAt, Status, Provider, ExternalRef)
+                                           VALUES(@sale, @method, @amount, @tendered, @change, @reference, @date, 'Captured', @provider, @ext);
+                                           SELECT last_insert_rowid();";
+                    insert.Parameters.AddWithValue("@sale", saleId);
+                    insert.Parameters.AddWithValue("@method", payment.Method);
+                    insert.Parameters.AddWithValue("@amount", payment.Amount);
+                    insert.Parameters.AddWithValue("@tendered", payment.Tendered);
+                    insert.Parameters.AddWithValue("@change", payment.Change);
+                    insert.Parameters.AddWithValue("@reference", payment.Reference ?? string.Empty);
+                    insert.Parameters.AddWithValue("@date", now);
+                    insert.Parameters.AddWithValue("@provider", gateway.Provider);
+                    PaymentGatewayResult result = gateway.Capture(payment, invoice + ":" + payment.Method + ":" + Guid.NewGuid().ToString("N"));
+                    insert.Parameters.AddWithValue("@ext", result.ExternalRef ?? string.Empty);
+                    paymentId = Convert.ToInt64(insert.ExecuteScalar());
+                    InsertPaymentTransaction(connection, transaction, saleId, paymentId, gateway.Provider, "Sale", result, payment.Amount, now);
+                }
             }
 
             int pointsEarned = 0;
@@ -289,6 +319,7 @@ public static class PosSaleService
             }
 
             transaction.Commit();
+            AuditService.Log("Sale", saleId.ToString(), "Complete", cashier, afterJson: $"{{\"invoice\":\"{invoice}\",\"total\":{totals.Total}}}", registerId: registerId);
 
             return new SaleCompletion
             {
@@ -307,6 +338,38 @@ public static class PosSaleService
             try { transaction.Rollback(); } catch { }
             throw;
         }
+    }
+
+    private static void EnforceAgeRestriction(IEnumerable<CartLine> lines, bool ageVerified)
+    {
+        CartLine restricted = lines.FirstOrDefault(l => l.IsAgeRestricted || l.MinAge > 0);
+        if (restricted != null && !ageVerified)
+        {
+            int minAge = restricted.MinAge > 0 ? restricted.MinAge : 21;
+            throw new InvalidOperationException($"Age verification required: {restricted.ProductName} requires age {minAge}+.");
+        }
+    }
+
+    private static void InsertPaymentTransaction(SqliteConnection connection, SqliteTransaction transaction, long saleId, long paymentId, string provider, string type, PaymentGatewayResult result, decimal amount, string now)
+    {
+        using SqliteCommand cmd = connection.CreateCommand();
+        cmd.Transaction = transaction;
+        cmd.CommandText = @"INSERT INTO PaymentTransactions(SaleId,PaymentId,Provider,Type,Status,Amount,Currency,IdempotencyKey,ExternalRef,AuthCode,Last4,CreatedAt,UpdatedAt)
+                            VALUES(@sale,@payment,@provider,@type,@status,@amount,@currency,@idem,@ext,@auth,@last4,@created,@updated)";
+        cmd.Parameters.AddWithValue("@sale", saleId);
+        cmd.Parameters.AddWithValue("@payment", paymentId);
+        cmd.Parameters.AddWithValue("@provider", provider ?? "Internal");
+        cmd.Parameters.AddWithValue("@type", type ?? "Sale");
+        cmd.Parameters.AddWithValue("@status", result.Status.ToString());
+        cmd.Parameters.AddWithValue("@amount", amount);
+        cmd.Parameters.AddWithValue("@currency", LocaleService.CurrencyCode);
+        cmd.Parameters.AddWithValue("@idem", Guid.NewGuid().ToString("N"));
+        cmd.Parameters.AddWithValue("@ext", result.ExternalRef ?? string.Empty);
+        cmd.Parameters.AddWithValue("@auth", result.AuthCode ?? string.Empty);
+        cmd.Parameters.AddWithValue("@last4", result.Last4 ?? string.Empty);
+        cmd.Parameters.AddWithValue("@created", now);
+        cmd.Parameters.AddWithValue("@updated", now);
+        cmd.ExecuteNonQuery();
     }
 
     public static List<PaymentLine> GetPaymentsForSale(long saleId)
@@ -461,7 +524,7 @@ public static class PosSaleService
 
             bool cash = IsCash(payment.Method);
             decimal tendered = payment.Tendered > 0m ? Money(payment.Tendered) : amount;
-            if (!cash) tendered = amount; // Cards and transfers never give change.
+            if (!cash) tendered = amount;
             if (cash && tendered < amount) tendered = amount;
 
             result.Add(new PaymentLine
@@ -475,6 +538,26 @@ public static class PosSaleService
         }
 
         return result;
+    }
+
+    private static CartLine CloneLine(CartLine line)
+    {
+        return new CartLine
+        {
+            ProductId = line.ProductId,
+            ProductName = line.ProductName,
+            UnitPrice = line.UnitPrice,
+            Quantity = line.Quantity,
+            Discount = line.Discount,
+            Tax = line.Tax,
+            Deposit = line.Deposit,
+            PromoName = line.PromoName,
+            CostAtSale = line.CostAtSale,
+            TaxCategoryId = line.TaxCategoryId,
+            IsAgeRestricted = line.IsAgeRestricted,
+            MinAge = line.MinAge,
+            IsSnapEligible = line.IsSnapEligible
+        };
     }
 
     private static decimal Money(decimal value) =>

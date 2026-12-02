@@ -37,7 +37,79 @@ public static class Database
             command.ExecuteNonQuery();
         }
 
+        ApplyMigrations(connection);
         SeedIfEmpty(connection);
+    }
+
+    private static void ApplyMigrations(SqliteConnection connection)
+    {
+        void TryExecute(string sql)
+        {
+            try
+            {
+                using SqliteCommand command = connection.CreateCommand();
+                command.CommandText = sql;
+                command.ExecuteNonQuery();
+            }
+            catch
+            {
+                // Idempotent migration: column/table already exists or not applicable.
+            }
+        }
+
+        // Product/catalog extensions
+        TryExecute("ALTER TABLE Products ADD COLUMN Barcode TEXT NOT NULL DEFAULT '';");
+        TryExecute("ALTER TABLE Products ADD COLUMN DepartmentId INTEGER NOT NULL DEFAULT 0;");
+        TryExecute("ALTER TABLE Products ADD COLUMN TaxCategoryId INTEGER NOT NULL DEFAULT 1;");
+        TryExecute("ALTER TABLE Products ADD COLUMN Unit TEXT NOT NULL DEFAULT 'each';");
+        TryExecute("ALTER TABLE Products ADD COLUMN IsWeighted INTEGER NOT NULL DEFAULT 0;");
+        TryExecute("ALTER TABLE Products ADD COLUMN IsAgeRestricted INTEGER NOT NULL DEFAULT 0;");
+        TryExecute("ALTER TABLE Products ADD COLUMN MinAge INTEGER NOT NULL DEFAULT 0;");
+        TryExecute("ALTER TABLE Products ADD COLUMN IsSnapEligible INTEGER NOT NULL DEFAULT 1;");
+        TryExecute("ALTER TABLE Products ADD COLUMN DepositAmount REAL NOT NULL DEFAULT 0;");
+        TryExecute("ALTER TABLE Products ADD COLUMN IsActive INTEGER NOT NULL DEFAULT 1;");
+
+        // Sale extensions
+        TryExecute("ALTER TABLE Sales ADD COLUMN RegisterId INTEGER NOT NULL DEFAULT 1;");
+        TryExecute("ALTER TABLE Sales ADD COLUMN ShiftId INTEGER NOT NULL DEFAULT 0;");
+        TryExecute("ALTER TABLE Sales ADD COLUMN Status TEXT NOT NULL DEFAULT 'Completed';");
+        TryExecute("ALTER TABLE Sales ADD COLUMN VoidReason TEXT NOT NULL DEFAULT '';");
+        TryExecute("ALTER TABLE Sales ADD COLUMN RefundedTotal REAL NOT NULL DEFAULT 0;");
+
+        // Sale line snapshots
+        TryExecute("ALTER TABLE SaleItems ADD COLUMN Discount REAL NOT NULL DEFAULT 0;");
+        TryExecute("ALTER TABLE SaleItems ADD COLUMN Tax REAL NOT NULL DEFAULT 0;");
+        TryExecute("ALTER TABLE SaleItems ADD COLUMN Deposit REAL NOT NULL DEFAULT 0;");
+        TryExecute("ALTER TABLE SaleItems ADD COLUMN PromoName TEXT NOT NULL DEFAULT '';");
+        TryExecute("ALTER TABLE SaleItems ADD COLUMN CostAtSale REAL NOT NULL DEFAULT 0;");
+
+        // Payment transaction lifecycle
+        TryExecute("ALTER TABLE Payments ADD COLUMN Status TEXT NOT NULL DEFAULT 'Captured';");
+        TryExecute("ALTER TABLE Payments ADD COLUMN Provider TEXT NOT NULL DEFAULT 'Internal';");
+        TryExecute("ALTER TABLE Payments ADD COLUMN ExternalRef TEXT NOT NULL DEFAULT '';");
+
+        // Held sale line extensions
+        TryExecute("ALTER TABLE HeldSaleItems ADD COLUMN Discount REAL NOT NULL DEFAULT 0;");
+        TryExecute("ALTER TABLE HeldSaleItems ADD COLUMN Tax REAL NOT NULL DEFAULT 0;");
+        TryExecute("ALTER TABLE HeldSaleItems ADD COLUMN Deposit REAL NOT NULL DEFAULT 0;");
+        TryExecute("ALTER TABLE HeldSaleItems ADD COLUMN UnitDeposit REAL NOT NULL DEFAULT 0;");
+        TryExecute("ALTER TABLE HeldSaleItems ADD COLUMN PromoName TEXT NOT NULL DEFAULT '';");
+        TryExecute("ALTER TABLE HeldSaleItems ADD COLUMN CostAtSale REAL NOT NULL DEFAULT 0;");
+        TryExecute("ALTER TABLE HeldSaleItems ADD COLUMN TaxCategoryId INTEGER NOT NULL DEFAULT 1;");
+        TryExecute("ALTER TABLE HeldSaleItems ADD COLUMN IsAgeRestricted INTEGER NOT NULL DEFAULT 0;");
+        TryExecute("ALTER TABLE HeldSaleItems ADD COLUMN MinAge INTEGER NOT NULL DEFAULT 0;");
+        TryExecute("ALTER TABLE HeldSaleItems ADD COLUMN IsSnapEligible INTEGER NOT NULL DEFAULT 1;");
+
+        // Settings defaults for new features
+        TryExecute("INSERT OR IGNORE INTO Settings(Key, Value) VALUES('StoreState', 'CA');");
+        TryExecute("INSERT OR IGNORE INTO Settings(Key, Value) VALUES('StoreCity', '');");
+        TryExecute("INSERT OR IGNORE INTO Settings(Key, Value) VALUES('DefaultTaxCategoryId', '1');");
+        TryExecute("INSERT OR IGNORE INTO Settings(Key, Value) VALUES('AgeVerificationEnabled', '1');");
+
+        // Ensure default register/shift exist for single-store MVP
+        TryExecute("INSERT OR IGNORE INTO Registers(Id, Name, Location, IsActive) VALUES(1, 'Register 1', 'Front Counter', 1);");
+        TryExecute(@"INSERT OR IGNORE INTO Shifts(Id, RegisterId, Cashier, OpenedAt, OpeningFloat, Status)
+                     VALUES(1, 1, 'System', datetime('now','localtime'), 0, 'Closed');");
     }
 
     public static DataTable Query(string sql, Action<SqliteCommand> bind = null)
@@ -74,7 +146,7 @@ public static class Database
     {
         string sql = @"SELECT p.*, c.Name AS CategoryName FROM Products p
                        JOIN Categories c ON c.Id = p.CategoryId
-                       WHERE (@search = '' OR p.Name LIKE '%' || @search || '%' OR p.Sku LIKE '%' || @search || '%')
+                       WHERE (@search = '' OR p.Name LIKE '%' || @search || '%' OR p.Sku LIKE '%' || @search || '%' OR IFNULL(p.Barcode,'') LIKE '%' || @search || '%')
                          AND (@category = 0 OR p.CategoryId = @category)
                        ORDER BY p.Name";
         DataTable table = Query(sql, c =>
@@ -110,27 +182,52 @@ public static class Database
             .ToList();
     }
 
+    private static T Get<T>(DataRow row, string column, T fallback = default)
+    {
+        if (!row.Table.Columns.Contains(column) || row.IsNull(column)) return fallback;
+        object value = row[column];
+        try
+        {
+            if (value is T typed) return typed;
+            return (T)Convert.ChangeType(value, typeof(T));
+        }
+        catch { return fallback; }
+    }
+
     private static Product MapProduct(DataRow row)
     {
         return new Product
         {
-            Id = row.Field<long>("Id").ToString().ToInt(),
-            Name = row.Field<string>("Name"),
-            Sku = row.Field<string>("Sku"),
-            CategoryId = row.Field<long>("CategoryId").ToString().ToInt(),
-            CategoryName = row.Field<string>("CategoryName"),
-            Price = Convert.ToDecimal(row.Field<double>("Price")),
-            Cost = Convert.ToDecimal(row.Field<double>("Cost")),
-            StockLevel = row.Field<long>("StockLevel").ToString().ToInt(),
-            ReorderLevel = row.Field<long>("ReorderLevel").ToString().ToInt(),
-            ImageKey = row.Field<string>("ImageKey")
+            Id = Convert.ToInt32(Get<long>(row, "Id")),
+            Name = Get<string>(row, "Name", string.Empty),
+            Sku = Get<string>(row, "Sku", string.Empty),
+            Barcode = Get<string>(row, "Barcode", string.Empty),
+            CategoryId = Convert.ToInt32(Get<long>(row, "CategoryId")),
+            CategoryName = Get<string>(row, "CategoryName", string.Empty),
+            DepartmentId = Convert.ToInt32(Get<long>(row, "DepartmentId")),
+            TaxCategoryId = Convert.ToInt32(Get<long>(row, "TaxCategoryId", 1)),
+            Unit = Get<string>(row, "Unit", "each"),
+            IsWeighted = Get<long>(row, "IsWeighted") == 1,
+            IsAgeRestricted = Get<long>(row, "IsAgeRestricted") == 1,
+            MinAge = Convert.ToInt32(Get<long>(row, "MinAge")),
+            IsSnapEligible = Get<long>(row, "IsSnapEligible", 1) == 1,
+            DepositAmount = Convert.ToDecimal(Get<double>(row, "DepositAmount")),
+            IsActive = Get<long>(row, "IsActive", 1) == 1,
+            Price = Convert.ToDecimal(Get<double>(row, "Price")),
+            Cost = Convert.ToDecimal(Get<double>(row, "Cost")),
+            StockLevel = Convert.ToInt32(Get<long>(row, "StockLevel")),
+            ReorderLevel = Convert.ToInt32(Get<long>(row, "ReorderLevel")),
+            ImageKey = Get<string>(row, "ImageKey", "product")
         };
     }
 
     public static Product GetProductBySku(string sku)
     {
-        return GetProducts(sku ?? string.Empty)
-            .FirstOrDefault(product => string.Equals(product.Sku, sku, StringComparison.OrdinalIgnoreCase));
+        string code = (sku ?? string.Empty).Trim();
+        if (code.Length == 0) return null;
+        return GetProducts(code).FirstOrDefault(product =>
+            string.Equals(product.Sku, code, StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(product.Barcode, code, StringComparison.OrdinalIgnoreCase));
     }
 
     public static List<Customer> GetCustomers(string search = "")
