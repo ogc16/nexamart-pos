@@ -9,15 +9,22 @@ A small shop needs to (1) calculate sales and VAT correctly, (2) know when stock
 ## Features
 
 - **MDI workspace** with 7 child forms: Dashboard, Products & Inventory, Point of Sale, Customers, Sales History, Report Center and Receive Stock.
-- **Atomic sales processing** — `Sales`, `SaleItems`, `StockMovements` and guarded stock updates commit together or roll back together.
-- **Stock control** — low-stock highlighting, reorder levels, and supplier receipt transactions.
+- **Atomic sales processing** — `Sales`, `SaleItems`, `Payments`, `StockMovements` and guarded stock updates commit together or roll back together.
+- **Split payments** — one sale can combine several payment methods (cash + mobile money + card, etc.). The touch-friendly payment step adds multiple tender lines and computes the balance and change due.
+- **Change due** — overpayments against cash are calculated and displayed in a large touch-friendly typeface.
+- **Stock control** — low-stock highlighting, reorder levels, and supplier receipt transactions; selling beyond available stock is blocked unless an Admin cashier overrides (audited in `StockOverrides`).
+- **Held sales** — cashiers park a ticket to the database (`HeldSales`, `HeldSaleItems`), serve the next customer and resume or delete it later.
 - **Supermarket-style checkout** — scan-first search box, category chips, one-tap favourite tiles, +/- quantity steppers, live cart count, and a large green `COMPLETE SALE` button (F2, with F3 to refocus the scanner).
-- **Usability** — MenuStrip, ToolStrip, ContextMenuStrip, keyboard shortcuts, status bar, consistent navy/teal theme, generated ImageList icons, validation and clear feedback.
-- **Relational SQLite database** — 6 tables with foreign keys, CHECK constraints and indexes; created and seeded automatically on first run.
+- **Usability** — MenuStrip, ToolStrip, ContextMenuStrip, keyboard shortcuts, status bar, consistent theme, generated ImageList icons, validation and clear feedback.
+- **Locale service** — single source of truth for shop name, tax ID, currency, VAT rate and date/currency formatting used by the checkout, reports and thermal receipt.
+- **Relational SQLite database** — 12 tables with foreign keys, CHECK constraints and indexes; created and seeded automatically on first run (existing databases migrate in place).
 - **Reports** — sales by payment method, daily sales, top customers, top sellers, low stock and stock value by category.
 - **QR item scanning** — keyboard-wedge scanners, SKU entry, or decoding a QR from an image; all paths add the matching product to the cart.
 - **QR item labels** — generate and save a printable QR label for any product (`NEXAMART:ITEM:<SKU>`).
 - **QR receipts** — every receipt carries a signed QR (`invoice | date | total | SHA-256 fingerprint`); receipts can be saved as PNG or printed.
+- **58mm thermal receipt** — printed through `PrintDocument` on 58mm thermal paper with shop name, tax ID, invoice, date/time, cashier, items, totals, payment breakdown, change due and thank-you footer.
+- **Adaptive layouts** — main views use docking/table-layout panels that fill the window; dialogs (receipt, payment, help, held sales) are resizable with minimum sizes so they fit smaller laptops and large desktop monitors.
+- **Loyalty cards** — customers may hold a loyalty card; every completed sale awards points (configurable per currency unit via the `LoyaltyPointValue` setting) inside the same atomic transaction.
 
 ## Screenshots
 
@@ -289,6 +296,11 @@ NexaMartPOS/
   Database.cs           SQLite connection helpers, schema loader, seed data
   Models.cs             Domain models
   Theme.cs              Colours, fonts, generated icons, shared control styling
+  LocaleService.cs      Currency, date, VAT and shop identity formatting
+  PosSaleService.cs     Sale totals, payment allocation, atomic sale completion, stock override
+  HeldSaleService.cs    Held sale persistence and resume
+  PaymentForm.cs        Touch-friendly split payment / change due checkout
+  AppSession.cs         Signed-in cashier and admin flag
   schema.sql            Relational schema, constraints and indexes
   Screenshots/          Nine captured application windows (including QR views)
   build_report.py       Regenerates the assignment PDF from source + DB
@@ -303,7 +315,7 @@ NexaMartPOS/
 
 ## Tests / verification
 
-`dotnet build` completes with 0 warnings and 0 errors. `dotnet run -- --qrselftest` verifies that item and receipt QR payloads survive encode → decode unchanged. First-run seed data: 8 categories, 19 products, 5 customers, 9 sales, 27 sale items and 27 stock movements. A manual end-to-end test is described in section 6 of the PDF report.
+`dotnet build` completes with 0 warnings and 0 errors. The xUnit suite covers sale totals, discount clamping and payment allocation (`Tests/SaleServiceTests.cs`). `dotnet run -- --qrselftest` verifies that item and receipt QR payloads survive encode → decode unchanged. First-run seed data: 8 categories, 19 products, 5 customers, 9 sales, 27 sale items and 27 stock movements. A manual end-to-end test is described in section 6 of the PDF report.
 
 ## License
 

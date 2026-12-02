@@ -55,7 +55,6 @@ public sealed class POSForm : Form
     };
     private readonly DataGridView _cartGrid = new DataGridView();
     private readonly ComboBox _customer = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.UiFont };
-    private readonly ComboBox _payment = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.UiFont };
     private readonly NumericUpDown _discount = new NumericUpDown { Minimum = 0, Maximum = 100000, DecimalPlaces = 2, Font = Theme.UiFont };
     private readonly Label _invoiceLabel = new Label { ForeColor = Color.White, Font = Theme.Sans(13F, FontStyle.Bold), AutoSize = true };
     private readonly Label _subtotalValue = ValueLabel();
@@ -121,7 +120,7 @@ public sealed class POSForm : Form
         _invoiceLabel.Text = $"INV-{DateTime.Today:yyyyMMdd}-{(todayCount + 1):D3}";
         Label invoiceCaption = new Label { Text = "INVOICE", ForeColor = Color.FromArgb(190, 218, 238), Font = Theme.SmallFont, Location = new Point(20, 12), AutoSize = true };
         _invoiceLabel.Location = new Point(20, 31);
-        Label cashier = new Label { Text = "Cashier: Admin   |   " + DateTime.Now.ToString("dd MMM yyyy") + "   |   F3 scan   F2 pay", ForeColor = Color.FromArgb(205, 228, 245), Font = Theme.UiFont, Location = new Point(430, 38), AutoSize = true };
+        Label cashier = new Label { Text = "Cashier: " + AppSession.CashierName + "   |   " + LocaleService.FormatDate(DateTime.Now) + "   |   F3 scan   F2 pay", ForeColor = Color.FromArgb(205, 228, 245), Font = Theme.UiFont, Location = new Point(430, 38), AutoSize = true };
         header.Controls.AddRange(new Control[] { invoiceCaption, _invoiceLabel, cashier });
         Controls.Add(header);
 
@@ -129,13 +128,8 @@ public sealed class POSForm : Form
         Label customerLabel = new Label { Text = "Customer", Font = Theme.SmallFont, ForeColor = Theme.Muted, Location = new Point(18, 19), AutoSize = true };
         _customer.Location = new Point(82, 13);
         _customer.Size = new Size(230, 30);
-        Label paymentLabel = new Label { Text = "Payment", Font = Theme.SmallFont, ForeColor = Theme.Muted, Location = new Point(340, 19), AutoSize = true };
-        _payment.Location = new Point(404, 13);
-        _payment.Size = new Size(150, 30);
-        _payment.Items.AddRange(new object[] { "Cash", "M-Pesa", "Card" });
-        _payment.SelectedIndex = 0;
-        Label vat = new Label { Text = "VAT 16% applied to taxable amount", Font = Theme.SmallFont, ForeColor = Theme.Muted, Location = new Point(590, 19), AutoSize = true };
-        meta.Controls.AddRange(new Control[] { customerLabel, _customer, paymentLabel, _payment, vat });
+        Label vat = new Label { Text = LocaleService.TaxLabel + " applied to taxable amount", Font = Theme.SmallFont, ForeColor = Theme.Muted, Location = new Point(590, 19), AutoSize = true };
+        meta.Controls.AddRange(new Control[] { customerLabel, _customer, vat });
         Controls.Add(meta);
 
         SplitContainer split = new SplitContainer
@@ -190,7 +184,8 @@ public sealed class POSForm : Form
         _products.Columns.Add("Price", 90, HorizontalAlignment.Right);
         _products.Columns.Add("Stock", 60, HorizontalAlignment.Right);
         _products.Columns.Add("Category", 150);
-        _products.DoubleClick += (s, e) => AddSelectedProduct();
+        // Single click on a product row adds it straight to the cart for checkout.
+        _products.Click += (s, e) => AddSelectedProduct();
         split.Panel1.Controls.Add(_products);
 
         Button addButton = Theme.ActionButton("Add selected product to cart", "add", true);
@@ -287,24 +282,30 @@ public sealed class POSForm : Form
         totals.Controls.AddRange(new Control[] { discountLabel, _discount, totalCard });
         split.Panel2.Controls.Add(totals);
 
-        Panel buttons = new Panel { Dock = DockStyle.Bottom, Height = 112, BackColor = Color.White, Padding = new Padding(14, 8, 14, 8) };
-        Button remove = Theme.ActionButton("Remove", "delete");
-        remove.Location = new Point(14, 8);
-        remove.Click += (s, e) => RemoveSelected();
+        Panel buttons = new Panel { Dock = DockStyle.Bottom, Height = 140, BackColor = Color.White, Padding = new Padding(14, 8, 14, 8) };
+        Button hold = Theme.ActionButton("Hold Sale", "save");
+        hold.Location = new Point(14, 8);
+        hold.Click += (s, e) => HoldCurrentSale();
+        Button held = Theme.ActionButton("Held Sales", "restock");
+        held.Location = new Point(154, 8);
+        held.Click += (s, e) => OpenHeldSales();
         Button clear = Theme.ActionButton("Clear", "restock");
-        clear.Location = new Point(132, 8);
+        clear.Location = new Point(294, 8);
         clear.Click += (s, e) =>
         {
             _cart.Clear();
             RefreshCart();
             SetScanFeedback("Cart cleared", Theme.Muted);
         };
+        Button remove = Theme.ActionButton("Remove", "delete");
+        remove.Location = new Point(434, 8);
+        remove.Click += (s, e) => RemoveSelected();
         Button complete = Theme.PayButton("COMPLETE SALE  (F2)");
-        complete.Location = new Point(14, 48);
+        complete.Location = new Point(14, 56);
         complete.Size = new Size(430, 56);
         complete.AutoSize = false;
         complete.Click += CompleteSale;
-        buttons.Controls.AddRange(new Control[] { remove, clear, complete });
+        buttons.Controls.AddRange(new Control[] { hold, held, clear, remove, complete });
         split.Panel2.Controls.Add(buttons);
 
         Controls.Add(split);
@@ -589,13 +590,12 @@ public sealed class POSForm : Form
 
         decimal subtotal = _cart.Sum(line => line.LineTotal);
         decimal discount = Math.Min(_discount.Value, subtotal);
-        decimal taxable = subtotal - discount;
-        decimal tax = Math.Round(taxable * 0.16m, 2);
+        SaleTotals totals = PosSaleService.Calculate(_cart, discount);
 
-        _subtotalValue.Text = Theme.Money(subtotal);
-        _discountValue.Text = Theme.Money(discount);
-        _taxValue.Text = Theme.Money(tax);
-        _totalValue.Text = Theme.Money(taxable + tax);
+        _subtotalValue.Text = Theme.Money(totals.SubTotal);
+        _discountValue.Text = Theme.Money(totals.Discount);
+        _taxValue.Text = Theme.Money(totals.Tax);
+        _totalValue.Text = Theme.Money(totals.Total);
 
         int units = _cart.Sum(line => line.Quantity);
         _cartStatus.Text = units == 0 ? "Cart is empty" : units + " item(s) in cart";
@@ -618,75 +618,23 @@ public sealed class POSForm : Form
         Customer customer = (Customer)_customer.SelectedItem;
         decimal subtotal = _cart.Sum(line => line.LineTotal);
         decimal discount = Math.Min(_discount.Value, subtotal);
-        decimal taxable = subtotal - discount;
-        decimal tax = Math.Round(taxable * 0.16m, 2);
-        decimal total = taxable + tax;
+        SaleTotals totals = PosSaleService.Calculate(_cart, discount);
 
-        using SqliteConnection connection = Database.Open();
-        using SqliteTransaction transaction = connection.BeginTransaction();
+        string cashier = AppSession.CashierName;
 
         try
         {
-            string invoice = Database.NextInvoice(connection, transaction);
-            long saleId;
+            using PaymentForm payment = new PaymentForm(totals.Total, cashier) { Owner = this };
+            if (payment.ShowDialog() != DialogResult.OK) return;
 
-            using (SqliteCommand command = connection.CreateCommand())
-            {
-                command.Transaction = transaction;
-                command.CommandText = @"INSERT INTO Sales(InvoiceNo, CustomerId, SaleDate, SubTotal, Tax, Discount, Total, PaymentMethod, Cashier)
-                                        VALUES(@invoice, @customer, @date, @subtotal, @tax, @discount, @total, @payment, 'Admin');
-                                        SELECT last_insert_rowid();";
-                command.Parameters.AddWithValue("@invoice", invoice);
-                command.Parameters.AddWithValue("@customer", customer.Id);
-                command.Parameters.AddWithValue("@date", DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
-                command.Parameters.AddWithValue("@subtotal", subtotal);
-                command.Parameters.AddWithValue("@tax", tax);
-                command.Parameters.AddWithValue("@discount", discount);
-                command.Parameters.AddWithValue("@total", total);
-                command.Parameters.AddWithValue("@payment", _payment.Text);
-                saleId = Convert.ToInt64(command.ExecuteScalar());
-            }
-
-            foreach (CartLine line in _cart)
-            {
-                using (SqliteCommand stock = connection.CreateCommand())
-                {
-                    stock.Transaction = transaction;
-                    stock.CommandText = "UPDATE Products SET StockLevel = StockLevel - @qty WHERE Id = @id AND StockLevel >= @qty";
-                    stock.Parameters.AddWithValue("@qty", line.Quantity);
-                    stock.Parameters.AddWithValue("@id", line.ProductId);
-                    if (stock.ExecuteNonQuery() == 0)
-                        throw new InvalidOperationException("Stock changed while processing " + line.ProductName + ".");
-                }
-
-                using (SqliteCommand item = connection.CreateCommand())
-                {
-                    item.Transaction = transaction;
-                    item.CommandText = @"INSERT INTO SaleItems(SaleId, ProductId, ProductName, UnitPrice, Quantity, LineTotal)
-                                         VALUES(@sale, @product, @name, @price, @qty, @total)";
-                    item.Parameters.AddWithValue("@sale", saleId);
-                    item.Parameters.AddWithValue("@product", line.ProductId);
-                    item.Parameters.AddWithValue("@name", line.ProductName);
-                    item.Parameters.AddWithValue("@price", line.UnitPrice);
-                    item.Parameters.AddWithValue("@qty", line.Quantity);
-                    item.Parameters.AddWithValue("@total", line.LineTotal);
-                    item.ExecuteNonQuery();
-                }
-
-                using (SqliteCommand movement = connection.CreateCommand())
-                {
-                    movement.Transaction = transaction;
-                    movement.CommandText = @"INSERT INTO StockMovements(ProductId, Change, Reason, Reference, CreatedAt)
-                                             VALUES(@product, @change, 'Sale', @reference, @date)";
-                    movement.Parameters.AddWithValue("@product", line.ProductId);
-                    movement.Parameters.AddWithValue("@change", -line.Quantity);
-                    movement.Parameters.AddWithValue("@reference", invoice);
-                    movement.Parameters.AddWithValue("@date", DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
-                    movement.ExecuteNonQuery();
-                }
-            }
-
-            transaction.Commit();
+            SaleCompletion completion = PosSaleService.CompleteSale(
+                customer.Id,
+                cashier,
+                _cart,
+                discount,
+                payment.Payments,
+                AppSession.IsAdmin,
+                "Cashier requested admin override for stock shortage");
 
             _cart.Clear();
             _discount.Value = 0;
@@ -697,15 +645,15 @@ public sealed class POSForm : Form
             SetScanFeedback("Sale saved - ready for the next customer", Theme.Success);
             _scanInput.Focus();
 
-            MessageBox.Show("Sale completed successfully.\nInvoice: " + invoice + "\nTotal: " + Theme.Money(total),
+            MessageBox.Show("Sale completed successfully.\nInvoice: " + completion.InvoiceNo + "\nTotal: " + Theme.Money(completion.Total) + "\nChange due: " + Theme.Money(completion.ChangeDue) + "\nLoyalty points earned: " + completion.PointsEarned,
                 "Transaction Saved", MessageBoxButtons.OK, MessageBoxIcon.Information);
 
-            new ReceiptForm(invoice).ShowDialog(this);
+            new ReceiptForm(completion.InvoiceNo).ShowDialog(this);
         }
         catch (Exception exception)
         {
-            transaction.Rollback();
-            MessageBox.Show("The sale was rolled back and no data was saved.\n\n" + exception.Message,
+            Program.LogException(exception);
+            MessageBox.Show("The sale could not be completed and no further action was taken.\n\n" + exception.ToString(),
                 "Transaction Failed", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
@@ -717,11 +665,67 @@ public sealed class POSForm : Form
         foreach (Product product in products)
             _cart.Add(new CartLine { ProductId = product.Id, ProductName = product.Name, UnitPrice = product.Price, Quantity = 1 });
         if (_customer.Items.Count > 1) _customer.SelectedIndex = 1;
-        _payment.SelectedIndex = 0;
-        _discount.Value = 0;
         RefreshCart();
         Product sample = Database.GetProducts().FirstOrDefault();
         if (sample != null) _scanInput.Text = QrService.ItemPayload(sample);
         SetScanFeedback("Scanner ready - try From Image or press Enter", Theme.Muted);
+    }
+
+    private void HoldCurrentSale()
+    {
+        if (_cart.Count == 0)
+        {
+            MessageBox.Show("Add at least one item to the cart before holding a sale.", "Hold Sale", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
+
+        Customer customer = _customer.SelectedItem as Customer;
+        int customerId = customer != null ? customer.Id : 1;
+        decimal subtotal = _cart.Sum(line => line.LineTotal);
+        decimal discount = Math.Min(_discount.Value, subtotal);
+        HeldSaleSummary held = HeldSaleService.Hold(customerId, AppSession.CashierName, _cart, discount, "Held at the counter");
+
+        _cart.Clear();
+        _discount.Value = 0;
+        RefreshCart();
+        SetScanFeedback("Sale held - " + held.Reference, Theme.Success);
+    }
+
+    private void OpenHeldSales()
+    {
+        HeldSalesForm form = new HeldSalesForm();
+        form.OnResume += ResumeHeldSale;
+        form.ShowDialog(this);
+    }
+
+    private void ResumeHeldSale(HeldSaleResume resume)
+    {
+        foreach (CartLine line in resume.Lines)
+        {
+            if (line == null || line.Quantity <= 0) continue;
+
+            CartLine existing = _cart.FirstOrDefault(item => item.ProductId == line.ProductId);
+            if (existing == null)
+            {
+                _cart.Add(new CartLine
+                {
+                    ProductId = line.ProductId,
+                    ProductName = line.ProductName,
+                    UnitPrice = line.UnitPrice,
+                    Quantity = line.Quantity
+                });
+            }
+            else
+            {
+                Product product = Database.GetProducts().FirstOrDefault(p => p.Id == line.ProductId);
+                int next = existing.Quantity + line.Quantity;
+                if (product != null && next > product.StockLevel) next = product.StockLevel;
+                if (next < 1) continue;
+                existing.Quantity = next;
+            }
+        }
+
+        RefreshCart();
+        SetScanFeedback("Held sale resumed - " + resume.Reference, Theme.Success);
     }
 }

@@ -507,10 +507,15 @@ public sealed class TransactionsForm : Form
             decimal total = Convert.ToDecimal(sale["Total"]);
             _subtotal.Text = "Subtotal: " + Theme.Money(Convert.ToDecimal(sale["SubTotal"]));
             _discount.Text = "Discount: " + Theme.Money(Convert.ToDecimal(sale["Discount"]));
-            _vat.Text = "VAT 16%: " + Theme.Money(Convert.ToDecimal(sale["Tax"]));
+            _vat.Text = LocaleService.TaxLabel + ": " + Theme.Money(Convert.ToDecimal(sale["Tax"]));
             _total.Text = "Total: " + Theme.Money(total);
-            _paidVia.Text = "Paid via: " + sale["PaymentMethod"];
-            _change.Text = "Change: " + Theme.Money(0m);
+
+            List<PaymentLine> payments = PosSaleService.GetPaymentsForSale(_selectedSaleId);
+            string methods = payments.Count == 1
+                ? payments[0].Method
+                : string.Join(" + ", payments.Select(payment => payment.Method).Distinct());
+            _paidVia.Text = "Paid via: " + methods;
+            _change.Text = "Change: " + Theme.Money(payments.Sum(payment => payment.Change));
             _cashier.Text = "Cashier: " + sale["Cashier"];
         }
 

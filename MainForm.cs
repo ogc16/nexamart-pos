@@ -336,6 +336,8 @@ public sealed class MainForm : Form
     private void UserCombo_SelectedIndexChanged(object sender, EventArgs e)
     {
         int sel = _userCombo.SelectedIndex;
+        AppSession.CashierName = string.IsNullOrEmpty(_userCombo.Text) ? "Admin" : _userCombo.Text;
+        AppSession.IsAdmin = sel <= 0;
         if (_navButtons.TryGetValue("reports", out Button reportsButton))
             reportsButton.Visible = sel == 0;
     }    private Panel BuildSidebar()
@@ -515,7 +517,7 @@ public sealed class MainForm : Form
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 18));
         layout.Controls.Add(new Label
         {
-            Text = "Admin cashier",
+            Text = AppSession.CashierName + " cashier",
             Font = Theme.Sans(9F, FontStyle.Bold),
             ForeColor = Theme.NavText,
             Dock = DockStyle.Fill,
@@ -693,8 +695,8 @@ public sealed class MainForm : Form
 
     private void UpdateClock()
     {
-        _clock.Text = DateTime.Now.ToString("HH:mm:ss");
-        _topDate.Text = DateTime.Now.ToString("ddd, dd MMM yyyy");
+        _clock.Text = LocaleService.FormatTime(DateTime.Now);
+        _topDate.Text = LocaleService.FormatDate(DateTime.Now);
     }
 
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
