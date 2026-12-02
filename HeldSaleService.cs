@@ -94,14 +94,24 @@ public static class HeldSaleService
             {
                 using SqliteCommand item = connection.CreateCommand();
                 item.Transaction = transaction;
-                item.CommandText = @"INSERT INTO HeldSaleItems(HeldSaleId, ProductId, ProductName, UnitPrice, Quantity, LineTotal)
-                                     VALUES(@held, @product, @name, @price, @qty, @total)";
+                item.CommandText = @"INSERT INTO HeldSaleItems(HeldSaleId, ProductId, ProductName, UnitPrice, Quantity, LineTotal, Discount, Tax, Deposit, UnitDeposit, PromoName, CostAtSale, TaxCategoryId, IsAgeRestricted, MinAge, IsSnapEligible)
+                                     VALUES(@held, @product, @name, @price, @qty, @total, @discount, @tax, @deposit, @unitDeposit, @promo, @cost, @taxCat, @age, @minAge, @snap)";
                 item.Parameters.AddWithValue("@held", heldId);
                 item.Parameters.AddWithValue("@product", line.ProductId);
                 item.Parameters.AddWithValue("@name", line.ProductName);
                 item.Parameters.AddWithValue("@price", line.UnitPrice);
                 item.Parameters.AddWithValue("@qty", line.Quantity);
                 item.Parameters.AddWithValue("@total", line.LineTotal);
+                item.Parameters.AddWithValue("@discount", line.Discount);
+                item.Parameters.AddWithValue("@tax", line.Tax);
+                item.Parameters.AddWithValue("@deposit", line.Deposit);
+                item.Parameters.AddWithValue("@unitDeposit", line.UnitDeposit);
+                item.Parameters.AddWithValue("@promo", line.PromoName ?? string.Empty);
+                item.Parameters.AddWithValue("@cost", line.CostAtSale);
+                item.Parameters.AddWithValue("@taxCat", line.TaxCategoryId);
+                item.Parameters.AddWithValue("@age", line.IsAgeRestricted ? 1 : 0);
+                item.Parameters.AddWithValue("@minAge", line.MinAge);
+                item.Parameters.AddWithValue("@snap", line.IsSnapEligible ? 1 : 0);
                 item.ExecuteNonQuery();
             }
 
@@ -191,7 +201,7 @@ public static class HeldSaleService
             using (SqliteCommand items = connection.CreateCommand())
             {
                 items.Transaction = transaction;
-                items.CommandText = @"SELECT ProductId, ProductName, UnitPrice, Quantity
+                items.CommandText = @"SELECT ProductId, ProductName, UnitPrice, Quantity, Discount, Tax, Deposit, UnitDeposit, PromoName, CostAtSale, TaxCategoryId, IsAgeRestricted, MinAge, IsSnapEligible
                                       FROM HeldSaleItems WHERE HeldSaleId = @id ORDER BY Id";
                 items.Parameters.AddWithValue("@id", heldSaleId);
                 using SqliteDataReader reader = items.ExecuteReader();
@@ -202,7 +212,17 @@ public static class HeldSaleService
                         ProductId = Convert.ToInt32(reader["ProductId"]),
                         ProductName = reader["ProductName"].ToString(),
                         UnitPrice = Convert.ToDecimal(reader["UnitPrice"]),
-                        Quantity = Convert.ToInt32(reader["Quantity"])
+                        Quantity = Convert.ToInt32(reader["Quantity"]),
+                        Discount = SafeDecimal(reader, "Discount"),
+                        Tax = SafeDecimal(reader, "Tax"),
+                        Deposit = SafeDecimal(reader, "Deposit"),
+                        UnitDeposit = SafeDecimal(reader, "UnitDeposit"),
+                        PromoName = SafeString(reader, "PromoName"),
+                        CostAtSale = SafeDecimal(reader, "CostAtSale"),
+                        TaxCategoryId = SafeInt(reader, "TaxCategoryId", 1),
+                        IsAgeRestricted = SafeInt(reader, "IsAgeRestricted") == 1,
+                        MinAge = SafeInt(reader, "MinAge"),
+                        IsSnapEligible = SafeInt(reader, "IsSnapEligible", 1) == 1
                     });
                 }
             }
@@ -234,6 +254,22 @@ public static class HeldSaleService
     public static int Count()
     {
         return Convert.ToInt32(Database.Scalar("SELECT COUNT(*) FROM HeldSales"));
+    }
+
+    private static int SafeInt(SqliteDataReader reader, string name, int fallback = 0)
+    {
+        try { int ordinal = reader.GetOrdinal(name); return reader.IsDBNull(ordinal) ? fallback : Convert.ToInt32(reader.GetValue(ordinal)); }
+        catch { return fallback; }
+    }
+    private static decimal SafeDecimal(SqliteDataReader reader, string name, decimal fallback = 0m)
+    {
+        try { int ordinal = reader.GetOrdinal(name); return reader.IsDBNull(ordinal) ? fallback : Convert.ToDecimal(reader.GetValue(ordinal)); }
+        catch { return fallback; }
+    }
+    private static string SafeString(SqliteDataReader reader, string name, string fallback = "")
+    {
+        try { int ordinal = reader.GetOrdinal(name); return reader.IsDBNull(ordinal) ? fallback : Convert.ToString(reader.GetValue(ordinal)); }
+        catch { return fallback; }
     }
 
     private static DateTime ParseDate(object value)

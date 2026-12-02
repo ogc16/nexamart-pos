@@ -60,6 +60,7 @@ public sealed class POSForm : Form
     private readonly Label _subtotalValue = ValueLabel();
     private readonly Label _discountValue = ValueLabel();
     private readonly Label _taxValue = ValueLabel();
+    private readonly Label _depositValue = ValueLabel();
     private readonly Label _totalValue = new Label { Font = Theme.TotalFont, ForeColor = Theme.Success, AutoSize = true, Text = "KSh 0.00" };
     private bool _refreshing;
     private int _categoryFilter;
@@ -254,11 +255,12 @@ public sealed class POSForm : Form
         split.Panel2.Controls.Add(_cartGrid);
 
         Panel totals = new Panel { Dock = DockStyle.Bottom, Height = 176, BackColor = Color.White, Padding = new Padding(16, 10, 16, 8) };
-        AddTotalRow(totals, "Subtotal", _subtotalValue, 8);
-        AddTotalRow(totals, "Discount", _discountValue, 32);
-        AddTotalRow(totals, "VAT (16%)", _taxValue, 56);
-        Label discountLabel = new Label { Text = "Discount (KSh)", Font = Theme.SmallFont, ForeColor = Theme.Muted, Location = new Point(250, 35), AutoSize = true };
-        _discount.Location = new Point(340, 30);
+        AddTotalRow(totals, "Subtotal", _subtotalValue, 6);
+        AddTotalRow(totals, "Discount", _discountValue, 26);
+        AddTotalRow(totals, "Tax", _taxValue, 46);
+        AddTotalRow(totals, "Deposit", _depositValue, 66);
+        Label discountLabel = new Label { Text = "Discount (KSh)", Font = Theme.SmallFont, ForeColor = Theme.Muted, Location = new Point(250, 24), AutoSize = true };
+        _discount.Location = new Point(340, 20);
         _discount.Size = new Size(100, 28);
         _discount.ValueChanged += (s, e) => RefreshCart();
 
@@ -410,7 +412,20 @@ public sealed class POSForm : Form
         CartLine line = _cart.FirstOrDefault(item => item.ProductId == product.Id);
         if (line == null)
         {
-            _cart.Add(new CartLine { ProductId = product.Id, ProductName = product.Name, UnitPrice = product.Price, Quantity = 1 });
+            _cart.Add(new CartLine
+            {
+                ProductId = product.Id,
+                ProductName = product.Name,
+                UnitPrice = product.Price,
+                Quantity = 1,
+                TaxCategoryId = product.TaxCategoryId,
+                IsAgeRestricted = product.IsAgeRestricted,
+                MinAge = product.MinAge,
+                IsSnapEligible = product.IsSnapEligible,
+                UnitDeposit = product.DepositAmount,
+                Deposit = product.DepositAmount,
+                CostAtSale = product.Cost
+            });
         }
         else if (line.Quantity < product.StockLevel)
         {
@@ -595,6 +610,7 @@ public sealed class POSForm : Form
         _subtotalValue.Text = Theme.Money(totals.SubTotal);
         _discountValue.Text = Theme.Money(totals.Discount);
         _taxValue.Text = Theme.Money(totals.Tax);
+        _depositValue.Text = Theme.Money(totals.Deposit);
         _totalValue.Text = Theme.Money(totals.Total);
 
         int units = _cart.Sum(line => line.Quantity);
@@ -624,6 +640,24 @@ public sealed class POSForm : Form
 
         try
         {
+            bool ageVerified = false;
+            CartLine restricted = _cart.FirstOrDefault(l => l.IsAgeRestricted || l.MinAge > 0);
+            if (restricted != null)
+            {
+                int minAge = restricted.MinAge > 0 ? restricted.MinAge : 21;
+                DialogResult verify = MessageBox.Show(
+                    "Age verification required for: " + restricted.ProductName + "\nMinimum age: " + minAge + "+\n\nHas the customer’s age been verified?",
+                    "Age Verification",
+                    MessageBoxButtons.YesNo,
+                    MessageBoxIcon.Warning);
+                if (verify != DialogResult.Yes) return;
+                ageVerified = true;
+                AuditService.Log("AgeVerification", restricted.ProductId.ToString(), "Verified", cashier, "Checkout age check", afterJson: $"{{\"minAge\":{minAge}}}");
+            }
+
+            Shift shift = ShiftService.GetOpenShift(1);
+            int shiftId = shift?.Id ?? 0;
+
             using PaymentForm payment = new PaymentForm(totals.Total, cashier) { Owner = this };
             if (payment.ShowDialog() != DialogResult.OK) return;
 
@@ -634,7 +668,10 @@ public sealed class POSForm : Form
                 discount,
                 payment.Payments,
                 AppSession.IsAdmin,
-                "Cashier requested admin override for stock shortage");
+                "Cashier requested admin override for stock shortage",
+                1,
+                shiftId,
+                ageVerified);
 
             _cart.Clear();
             _discount.Value = 0;
@@ -663,7 +700,20 @@ public sealed class POSForm : Form
         _cart.Clear();
         List<Product> products = Database.GetProducts().Where(p => p.StockLevel > 2).Take(3).ToList();
         foreach (Product product in products)
-            _cart.Add(new CartLine { ProductId = product.Id, ProductName = product.Name, UnitPrice = product.Price, Quantity = 1 });
+            _cart.Add(new CartLine
+            {
+                ProductId = product.Id,
+                ProductName = product.Name,
+                UnitPrice = product.Price,
+                Quantity = 1,
+                TaxCategoryId = product.TaxCategoryId,
+                IsAgeRestricted = product.IsAgeRestricted,
+                MinAge = product.MinAge,
+                IsSnapEligible = product.IsSnapEligible,
+                UnitDeposit = product.DepositAmount,
+                Deposit = product.DepositAmount,
+                CostAtSale = product.Cost
+            });
         if (_customer.Items.Count > 1) _customer.SelectedIndex = 1;
         RefreshCart();
         Product sample = Database.GetProducts().FirstOrDefault();
@@ -707,12 +757,20 @@ public sealed class POSForm : Form
             CartLine existing = _cart.FirstOrDefault(item => item.ProductId == line.ProductId);
             if (existing == null)
             {
+                Product product = Database.GetProducts().FirstOrDefault(p => p.Id == line.ProductId);
                 _cart.Add(new CartLine
                 {
                     ProductId = line.ProductId,
                     ProductName = line.ProductName,
                     UnitPrice = line.UnitPrice,
-                    Quantity = line.Quantity
+                    Quantity = line.Quantity,
+                    TaxCategoryId = product?.TaxCategoryId ?? 1,
+                    IsAgeRestricted = product?.IsAgeRestricted ?? false,
+                    MinAge = product?.MinAge ?? 0,
+                    IsSnapEligible = product?.IsSnapEligible ?? true,
+                    UnitDeposit = product?.DepositAmount ?? 0m,
+                    Deposit = (product?.DepositAmount ?? 0m) * line.Quantity,
+                    CostAtSale = product?.Cost ?? 0m
                 });
             }
             else
