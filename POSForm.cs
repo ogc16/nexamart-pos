@@ -56,6 +56,8 @@ public sealed class POSForm : Form
     private readonly DataGridView _cartGrid = new DataGridView();
     private readonly ComboBox _customer = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.UiFont };
     private readonly NumericUpDown _discount = new NumericUpDown { Minimum = 0, Maximum = 100000, DecimalPlaces = 2, Font = Theme.UiFont };
+    private readonly NumericUpDown _redeemPoints = new NumericUpDown { Minimum = 0, Maximum = 1000000, DecimalPlaces = 0, Font = Theme.UiFont, Width = 100 };
+    private readonly Label _pointsAvail = new Label { Text = "Points: 0", Font = Theme.SmallFont, ForeColor = Theme.Muted, AutoSize = true };
     private readonly Label _invoiceLabel = new Label { ForeColor = Color.White, Font = Theme.Sans(13F, FontStyle.Bold), AutoSize = true };
     private readonly Label _subtotalValue = ValueLabel();
     private readonly Label _discountValue = ValueLabel();
@@ -105,6 +107,11 @@ public sealed class POSForm : Form
             {
                 e.Handled = true;
                 RemoveSelected();
+            }
+            else if (e.KeyCode == Keys.F4)
+            {
+                e.Handled = true;
+                CompleteSaleWith("Cash", true);
             }
         };
 
@@ -254,7 +261,7 @@ public sealed class POSForm : Form
         _cartGrid.CellClick += CartCellClicked;
         split.Panel2.Controls.Add(_cartGrid);
 
-        Panel totals = new Panel { Dock = DockStyle.Bottom, Height = 176, BackColor = Color.White, Padding = new Padding(16, 10, 16, 8) };
+        Panel totals = new Panel { Dock = DockStyle.Bottom, Height = 210, BackColor = Color.White, Padding = new Padding(16, 10, 16, 8) };
         AddTotalRow(totals, "Subtotal", _subtotalValue, 6);
         AddTotalRow(totals, "Discount", _discountValue, 26);
         AddTotalRow(totals, "Tax", _taxValue, 46);
@@ -263,10 +270,14 @@ public sealed class POSForm : Form
         _discount.Location = new Point(340, 20);
         _discount.Size = new Size(100, 28);
         _discount.ValueChanged += (s, e) => RefreshCart();
+        Label redeemLabel = new Label { Text = "Redeem Pts", Font = Theme.SmallFont, ForeColor = Theme.Muted, Location = new Point(250, 54), AutoSize = true };
+        _redeemPoints.Location = new Point(340, 50); _redeemPoints.Size = new Size(100, 28);
+        _redeemPoints.ValueChanged += (s, e) => RefreshCart();
+        _pointsAvail.Location = new Point(250, 76);
 
         Panel totalCard = new Panel
         {
-            Location = new Point(12, 88),
+            Location = new Point(12, 118),
             Size = new Size(430, 74),
             BackColor = Theme.SuccessSoft
         };
@@ -281,33 +292,26 @@ public sealed class POSForm : Form
         _totalValue.Location = new Point(14, 28);
         totalCard.Controls.AddRange(new Control[] { totalLabel, _totalValue });
 
-        totals.Controls.AddRange(new Control[] { discountLabel, _discount, totalCard });
+        totals.Controls.AddRange(new Control[] { discountLabel, _discount, redeemLabel, _redeemPoints, _pointsAvail, totalCard });
         split.Panel2.Controls.Add(totals);
 
-        Panel buttons = new Panel { Dock = DockStyle.Bottom, Height = 140, BackColor = Color.White, Padding = new Padding(14, 8, 14, 8) };
-        Button hold = Theme.ActionButton("Hold Sale", "save");
-        hold.Location = new Point(14, 8);
-        hold.Click += (s, e) => HoldCurrentSale();
-        Button held = Theme.ActionButton("Held Sales", "restock");
-        held.Location = new Point(154, 8);
-        held.Click += (s, e) => OpenHeldSales();
-        Button clear = Theme.ActionButton("Clear", "restock");
-        clear.Location = new Point(294, 8);
-        clear.Click += (s, e) =>
-        {
-            _cart.Clear();
-            RefreshCart();
-            SetScanFeedback("Cart cleared", Theme.Muted);
-        };
-        Button remove = Theme.ActionButton("Remove", "delete");
-        remove.Location = new Point(434, 8);
-        remove.Click += (s, e) => RemoveSelected();
+        Panel buttons = new Panel { Dock = DockStyle.Bottom, Height = 188, BackColor = Color.White, Padding = new Padding(14, 8, 14, 8) };
+        Button hold = Theme.ActionButton("Hold Sale", "save"); hold.Location = new Point(14, 8); hold.Click += (s, e) => HoldCurrentSale();
+        Button held = Theme.ActionButton("Held Sales", "restock"); held.Location = new Point(154, 8); held.Click += (s, e) => OpenHeldSales();
+        Button clear = Theme.ActionButton("Clear", "restock"); clear.Location = new Point(294, 8); clear.Click += (s, e) => { _cart.Clear(); RefreshCart(); SetScanFeedback("Cart cleared", Theme.Muted); };
+        Button remove = Theme.ActionButton("Remove", "delete"); remove.Location = new Point(434, 8); remove.Click += (s, e) => RemoveSelected();
+
+        Button cash = Theme.ActionButton("Cash (F4)", "sale"); cash.Location = new Point(14, 52); cash.Size = new Size(100, 36); cash.AutoSize = false; cash.Click += (s, e) => CompleteSaleWith("Cash", true);
+        Button card = Theme.ActionButton("Card", "sale"); card.Location = new Point(120, 52); card.Size = new Size(90, 36); card.AutoSize = false; card.Click += (s, e) => CompleteSaleWith("Card", false);
+        Button mobile = Theme.ActionButton("Mobile", "sale"); mobile.Location = new Point(216, 52); mobile.Size = new Size(90, 36); mobile.AutoSize = false; mobile.Click += (s, e) => CompleteSaleWith("Mobile Money", false);
+        Button ebt = Theme.ActionButton("EBT/SNAP", "sale"); ebt.Location = new Point(312, 52); ebt.Size = new Size(100, 36); ebt.AutoSize = false; ebt.Click += (s, e) => CompleteSaleWith("EBT/SNAP", false);
+
         Button complete = Theme.PayButton("COMPLETE SALE  (F2)");
-        complete.Location = new Point(14, 56);
-        complete.Size = new Size(430, 56);
+        complete.Location = new Point(14, 96);
+        complete.Size = new Size(520, 56);
         complete.AutoSize = false;
         complete.Click += CompleteSale;
-        buttons.Controls.AddRange(new Control[] { hold, held, clear, remove, complete });
+        buttons.Controls.AddRange(new Control[] { hold, held, clear, remove, cash, card, mobile, ebt, complete });
         split.Panel2.Controls.Add(buttons);
 
         Controls.Add(split);
@@ -324,7 +328,29 @@ public sealed class POSForm : Form
     {
         _customer.Items.Clear();
         foreach (Customer customer in Database.GetCustomers()) _customer.Items.Add(customer);
+        _customer.SelectedIndexChanged -= CustomerChanged;
+        _customer.SelectedIndexChanged += CustomerChanged;
         if (_customer.Items.Count > 0) _customer.SelectedIndex = 0;
+        UpdateLoyaltyPoints();
+    }
+
+    private void CustomerChanged(object sender, EventArgs e) { UpdateLoyaltyPoints(); RefreshCart(); }
+
+    private void UpdateLoyaltyPoints()
+    {
+        try
+        {
+            int points = 0;
+            if (_customer.SelectedItem is Customer c)
+            {
+                object val = Database.Scalar("SELECT Points FROM LoyaltyCards WHERE CustomerId=@id LIMIT 1", cmd => cmd.Parameters.AddWithValue("@id", c.Id));
+                points = val == null || val == DBNull.Value ? 0 : Convert.ToInt32(val);
+            }
+            _pointsAvail.Text = "Points: " + points + " (value " + LocaleService.Money(points * (LocaleService.LoyaltyPointValue > 0 ? LocaleService.LoyaltyPointValue : 1m)) + ")";
+            _redeemPoints.Maximum = Math.Max(0, points);
+            if (_redeemPoints.Value > points) _redeemPoints.Value = points;
+        }
+        catch { _pointsAvail.Text = "Points: 0"; }
     }
 
     private void LoadCategories()
@@ -605,7 +631,7 @@ public sealed class POSForm : Form
 
         decimal subtotal = _cart.Sum(line => line.LineTotal);
         decimal discount = Math.Min(_discount.Value, subtotal);
-        SaleTotals totals = PosSaleService.Calculate(_cart, discount);
+        decimal loyaltyDiscount = Math.Max(0m, (decimal)_redeemPoints.Value) * (LocaleService.LoyaltyPointValue > 0 ? LocaleService.LoyaltyPointValue : 1m); SaleTotals totals = PosSaleService.Calculate(_cart, discount, loyaltyDiscount);
 
         _subtotalValue.Text = Theme.Money(totals.SubTotal);
         _discountValue.Text = Theme.Money(totals.Discount);
@@ -618,7 +644,9 @@ public sealed class POSForm : Form
         _cartStatus.ForeColor = units == 0 ? Theme.Muted : Theme.Primary;
     }
 
-    private void CompleteSale(object sender, EventArgs e)
+    private void CompleteSale(object sender, EventArgs e) => CompleteSaleWith(null, false);
+
+    private void CompleteSaleWith(string preselectMethod, bool exactAmount)
     {
         if (_cart.Count == 0)
         {
@@ -634,7 +662,7 @@ public sealed class POSForm : Form
         Customer customer = (Customer)_customer.SelectedItem;
         decimal subtotal = _cart.Sum(line => line.LineTotal);
         decimal discount = Math.Min(_discount.Value, subtotal);
-        SaleTotals totals = PosSaleService.Calculate(_cart, discount);
+        decimal loyaltyDiscount = Math.Max(0m, (decimal)_redeemPoints.Value) * (LocaleService.LoyaltyPointValue > 0 ? LocaleService.LoyaltyPointValue : 1m); SaleTotals totals = PosSaleService.Calculate(_cart, discount, loyaltyDiscount);
 
         string cashier = AppSession.CashierName;
 
@@ -646,7 +674,7 @@ public sealed class POSForm : Form
             {
                 int minAge = restricted.MinAge > 0 ? restricted.MinAge : 21;
                 DialogResult verify = MessageBox.Show(
-                    "Age verification required for: " + restricted.ProductName + "\nMinimum age: " + minAge + "+\n\nHas the customer’s age been verified?",
+                    "Age verification required for: " + restricted.ProductName + "\nMinimum age: " + minAge + "+\n\nHas the customer's age been verified?",
                     "Age Verification",
                     MessageBoxButtons.YesNo,
                     MessageBoxIcon.Warning);
@@ -658,7 +686,7 @@ public sealed class POSForm : Form
             Shift shift = ShiftService.GetOpenShift(1);
             int shiftId = shift?.Id ?? 0;
 
-            using PaymentForm payment = new PaymentForm(totals.Total, cashier) { Owner = this };
+            using PaymentForm payment = new PaymentForm(totals.Total, cashier, false, preselectMethod, exactAmount) { Owner = this };
             if (payment.ShowDialog() != DialogResult.OK) return;
 
             SaleCompletion completion = PosSaleService.CompleteSale(
@@ -672,7 +700,6 @@ public sealed class POSForm : Form
                 1,
                 shiftId,
                 ageVerified);
-
             _cart.Clear();
             _discount.Value = 0;
             _invoiceLabel.Text = Database.NextDisplayInvoice();

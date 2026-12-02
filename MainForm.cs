@@ -36,7 +36,8 @@ public sealed class MainForm : Form
         [typeof(ReportsForm)] = "reports",
         [typeof(RestockForm)] = "restock",
         [typeof(ShiftForm)] = "shifts",
-        [typeof(PromotionsForm)] = "promotions"
+        [typeof(PromotionsForm)] = "promotions",
+        [typeof(StockCountForm)] = "stockcount"
     };
     private readonly Dictionary<Type, string> _subtitles = new Dictionary<Type, string>
     {
@@ -48,7 +49,8 @@ public sealed class MainForm : Form
         [typeof(ReportsForm)] = "Operational reports built from the live database",
         [typeof(RestockForm)] = "Receive a supplier delivery and keep the stock trail clean",
         [typeof(ShiftForm)] = "Open/close shifts, cash drawer, and X/Z reports",
-        [typeof(PromotionsForm)] = "Manage product promotions and specials"
+        [typeof(PromotionsForm)] = "Manage product promotions and specials",
+        [typeof(StockCountForm)] = "Count physical stock and post variances"
     };
 
     private readonly Timer _clockTimer = new Timer();
@@ -386,6 +388,7 @@ public sealed class MainForm : Form
         nav.Controls.Add(NavItem("restock", "Receive Stock", "restock", (s, e) => OpenChild<RestockForm>()));
         nav.Controls.Add(NavItem("shifts", "Shifts / Drawer", "report", (s, e) => OpenChild<ShiftForm>()));
         nav.Controls.Add(NavItem("promotions", "Promotions", "add", (s, e) => OpenChild<PromotionsForm>()));
+        nav.Controls.Add(NavItem("stockcount", "Stock Count", "restock", (s, e) => OpenChild<StockCountForm>()));
 
         nav.Controls.Add(NavSection("Support", 18));
         nav.Controls.Add(NavItem("help", "User Guide", "help", (s, e) => new HelpForm().ShowDialog(this)));

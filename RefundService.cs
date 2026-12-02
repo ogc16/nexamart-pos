@@ -8,7 +8,7 @@ namespace NexaMartPOS;
 
 public static class RefundService
 {
-    public static string RefundSale(long saleId, string reason, string cashier, bool restock = true)
+    public static string RefundSale(long saleId, string reason, string cashier, bool restock = true, string refundMethod = "Original")
     {
         if (string.IsNullOrWhiteSpace(reason)) throw new InvalidOperationException("Refund reason is required.");
         using SqliteConnection connection = Database.Open();
@@ -24,14 +24,15 @@ public static class RefundService
             decimal total = Convert.ToDecimal(row["Total"]);
             string refundNo = "RF-" + DateTime.Now.ToString("yyyyMMddHHmmss");
 
-            ExecOn(connection, tx, @"INSERT INTO Refunds(SaleId,RefundNo,Total,Reason,Cashier,CreatedAt)
-                                     VALUES(@sale,@no,@total,@reason,@cashier,@created)", c =>
+            ExecOn(connection, tx, @"INSERT INTO Refunds(SaleId,RefundNo,Total,Reason,Cashier,RefundMethod,CreatedAt)
+                                     VALUES(@sale,@no,@total,@reason,@cashier,@method,@created)", c =>
             {
                 c.Parameters.AddWithValue("@sale", saleId);
                 c.Parameters.AddWithValue("@no", refundNo);
                 c.Parameters.AddWithValue("@total", total);
                 c.Parameters.AddWithValue("@reason", reason.Trim());
                 c.Parameters.AddWithValue("@cashier", string.IsNullOrWhiteSpace(cashier) ? AppSession.CashierName : cashier);
+                c.Parameters.AddWithValue("@method", string.IsNullOrWhiteSpace(refundMethod) ? "Original" : refundMethod.Trim());
                 c.Parameters.AddWithValue("@created", DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
             });
             long refundId = Convert.ToInt64(ScalarOn(connection, tx, "SELECT last_insert_rowid()"));
@@ -75,7 +76,12 @@ public static class RefundService
             });
 
             tx.Commit();
-            AuditService.Log("Sale", saleId.ToString(), "Refund", cashier, reason, afterJson: $"{{\"refundNo\":\"{refundNo}\",\"total\":{total}}}");
+            if (string.Equals(refundMethod, "Store Credit", StringComparison.OrdinalIgnoreCase))
+            {
+                int custId = 0; try { custId = Convert.ToInt32(row["CustomerId"]); } catch { }
+                StoreCreditService.Issue(custId, total, "Refund " + refundNo + ": " + reason, cashier);
+            }
+            AuditService.Log("Sale", saleId.ToString(), "Refund", cashier, reason, afterJson: $"{{\"refundNo\":\"{refundNo}\",\"total\":{total},\"method\":\"{refundMethod}\"}}");
             return refundNo;
         }
         catch
@@ -93,7 +99,7 @@ public static class RefundService
         public bool Restock { get; set; } = true;
     }
 
-    public static string RefundItems(long saleId, IReadOnlyList<RefundLineRequest> requests, string reason, string cashier)
+    public static string RefundItems(long saleId, IReadOnlyList<RefundLineRequest> requests, string reason, string cashier, string refundMethod = "Original")
     {
         if (string.IsNullOrWhiteSpace(reason)) throw new InvalidOperationException("Refund reason is required.");
         if (requests == null || requests.Count == 0) throw new InvalidOperationException("Select at least one item to refund.");
@@ -119,13 +125,14 @@ public static class RefundService
             string refundNo = "RF-" + DateTime.Now.ToString("yyyyMMddHHmmss");
             decimal refundTotal = 0m;
 
-            ExecOn(connection, tx, @"INSERT INTO Refunds(SaleId,RefundNo,Total,Reason,Cashier,CreatedAt)
-                                     VALUES(@sale,@no,0,@reason,@cashier,@created)", c =>
+            ExecOn(connection, tx, @"INSERT INTO Refunds(SaleId,RefundNo,Total,Reason,Cashier,RefundMethod,CreatedAt)
+                                     VALUES(@sale,@no,0,@reason,@cashier,@method,@created)", c =>
             {
                 c.Parameters.AddWithValue("@sale", saleId);
                 c.Parameters.AddWithValue("@no", refundNo);
                 c.Parameters.AddWithValue("@reason", reason.Trim());
                 c.Parameters.AddWithValue("@cashier", string.IsNullOrWhiteSpace(cashier) ? AppSession.CashierName : cashier);
+                c.Parameters.AddWithValue("@method", string.IsNullOrWhiteSpace(refundMethod) ? "Original" : refundMethod.Trim());
                 c.Parameters.AddWithValue("@created", DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
             });
             long refundId = Convert.ToInt64(ScalarOn(connection, tx, "SELECT last_insert_rowid()"));
@@ -192,7 +199,12 @@ public static class RefundService
             });
 
             tx.Commit();
-            AuditService.Log("Sale", saleId.ToString(), "PartialRefund", cashier, reason, afterJson: $"{{\"refundNo\":\"{refundNo}\",\"total\":{refundTotal},\"status\":\"{newStatus}\"}}");
+            if (string.Equals(refundMethod, "Store Credit", StringComparison.OrdinalIgnoreCase))
+            {
+                int custId = 0; try { custId = Convert.ToInt32(saleRow["CustomerId"]); } catch { }
+                StoreCreditService.Issue(custId, refundTotal, "Refund " + refundNo + ": " + reason, cashier);
+            }
+            AuditService.Log("Sale", saleId.ToString(), "PartialRefund", cashier, reason, afterJson: $"{{\"refundNo\":\"{refundNo}\",\"total\":{refundTotal},\"status\":\"{newStatus}\",\"method\":\"{refundMethod}\"}}");
             return refundNo;
         }
         catch

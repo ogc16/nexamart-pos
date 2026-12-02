@@ -52,7 +52,7 @@ public sealed class SaleCompletion
 /// </summary>
 public static class PosSaleService
 {
-    public static SaleTotals Calculate(IReadOnlyList<CartLine> cart, decimal discount)
+    public static SaleTotals Calculate(IReadOnlyList<CartLine> cart, decimal discount, decimal loyaltyDiscount = 0m)
     {
         List<CartLine> lines = (cart ?? Array.Empty<CartLine>()).Where(l => l != null && l.Quantity > 0).ToList();
         PromotionService.Apply(lines);
@@ -61,13 +61,15 @@ public static class PosSaleService
         decimal subtotal = Money(lines.Sum(line => line.UnitPrice * line.Quantity));
         decimal lineDiscount = Money(lines.Sum(line => line.Discount));
         decimal cartDiscount = Money(Math.Min(Math.Max(discount, 0m), Math.Max(0m, subtotal - lineDiscount)));
-        decimal totalDiscount = Money(lineDiscount + cartDiscount);
+        decimal loyalty = Money(Math.Min(Math.Max(loyaltyDiscount, 0m), Math.Max(0m, subtotal - lineDiscount - cartDiscount)));
+        decimal totalDiscount = Money(lineDiscount + cartDiscount + loyalty);
         decimal taxable = Money(Math.Max(0m, subtotal - totalDiscount));
         decimal tax = Money(lines.Sum(line => line.Tax));
         decimal deposit = Money(lines.Sum(line => line.Deposit));
 
-        // If cart-level discount exists, scale tax proportionally for simplicity.
-        if (cartDiscount > 0.009m && subtotal - lineDiscount > 0.009m)
+        // If cart-level discounts exist, scale tax proportionally for simplicity.
+        decimal extraDiscount = cartDiscount + loyalty;
+        if (extraDiscount > 0.009m && subtotal - lineDiscount > 0.009m)
         {
             decimal factor = Math.Max(0m, taxable) / (subtotal - lineDiscount);
             tax = Money(lines.Sum(line => line.Tax) * factor);
@@ -160,7 +162,8 @@ public static class PosSaleService
         string overrideReason = "",
         int registerId = 1,
         int shiftId = 0,
-        bool ageVerified = false)
+        bool ageVerified = false,
+        int redeemPoints = 0)
     {
         if (cart == null || cart.Count == 0)
             throw new InvalidOperationException("The cart is empty.");
@@ -172,7 +175,13 @@ public static class PosSaleService
         TaxService.ApplyTaxes(lines);
         EnforceAgeRestriction(lines, ageVerified);
 
-        SaleTotals totals = Calculate(lines, discount);
+        int requestedRedeemPoints = Math.Max(0, redeemPoints);
+        if (requestedRedeemPoints > 0)
+        {
+            try { var lc = Database.Query("SELECT Points FROM LoyaltyCards WHERE CustomerId=@c LIMIT 1", cmd => cmd.Parameters.AddWithValue("@c", customerId)); if (lc.Rows.Count > 0) requestedRedeemPoints = Math.Min(requestedRedeemPoints, Convert.ToInt32(lc.Rows[0]["Points"])); else requestedRedeemPoints = 0; } catch { requestedRedeemPoints = 0; }
+        }
+        decimal loyaltyDiscount = Money(Math.Max(0m, requestedRedeemPoints) * (LocaleService.LoyaltyPointValue > 0 ? LocaleService.LoyaltyPointValue : 1m));
+        SaleTotals totals = Calculate(lines, discount, loyaltyDiscount);
         List<PaymentLine> applied = NormalizePayments(payments);
         decimal paid = Money(applied.Sum(payment => payment.Amount));
         decimal change = Money(applied.Sum(payment => payment.Change));
@@ -276,6 +285,11 @@ public static class PosSaleService
                     insert.Parameters.AddWithValue("@ext", result.ExternalRef ?? string.Empty);
                     paymentId = Convert.ToInt64(insert.ExecuteScalar());
                     InsertPaymentTransaction(connection, transaction, saleId, paymentId, gateway.Provider, "Sale", result, payment.Amount, now);
+                    if (string.Equals(payment.Method, "Store Credit", StringComparison.OrdinalIgnoreCase))
+                    {
+                        decimal used = StoreCreditService.Apply(payment.Reference ?? "", payment.Amount, connection, transaction);
+                        if (used + 0.009m < payment.Amount) throw new InvalidOperationException("Store credit balance changed. Please retry payment.");
+                    }
                 }
             }
 
@@ -285,36 +299,34 @@ public static class PosSaleService
             {
                 LoyaltyCard loyalty = GetLoyaltyCard(connection, transaction, customerId);
                 pointsEarned = CalculateLoyaltyPoints(totals.Total, LocaleService.LoyaltyPointValue);
-                loyaltyBalance = (loyalty?.Points ?? 0) + pointsEarned;
-                if (pointsEarned > 0)
+                int redeem = Math.Max(0, Math.Min(requestedRedeemPoints, loyalty?.Points ?? 0));
+                loyaltyBalance = Math.Max(0, (loyalty?.Points ?? 0) + pointsEarned - redeem);
+                if (loyalty == null && (pointsEarned - redeem) != 0)
                 {
-                    if (loyalty == null)
-                    {
-                        using SqliteCommand insert = connection.CreateCommand();
-                        insert.Transaction = transaction;
-                        insert.CommandText = @"INSERT INTO LoyaltyCards(CustomerId, Number, Points, TotalSpent, CreatedAt, UpdatedAt)
-                                             VALUES(@customer, @number, @points, @total, @created, @updated)";
-                        insert.Parameters.AddWithValue("@customer", customerId);
-                        insert.Parameters.AddWithValue("@number", "LC-" + customerId);
-                        insert.Parameters.AddWithValue("@points", pointsEarned);
-                        insert.Parameters.AddWithValue("@total", totals.Total);
-                        insert.Parameters.AddWithValue("@created", now);
-                        insert.Parameters.AddWithValue("@updated", now);
-                        insert.ExecuteNonQuery();
-                    }
-                    else
-                    {
-                        using SqliteCommand update = connection.CreateCommand();
-                        update.Transaction = transaction;
-                        update.CommandText = @"UPDATE LoyaltyCards
-                                             SET Points = @points, TotalSpent = @total, UpdatedAt = @updated
-                                             WHERE Id = @id";
-                        update.Parameters.AddWithValue("@id", loyalty.Id);
-                        update.Parameters.AddWithValue("@points", loyalty.Points + pointsEarned);
-                        update.Parameters.AddWithValue("@total", loyalty.TotalSpent + totals.Total);
-                        update.Parameters.AddWithValue("@updated", now);
-                        update.ExecuteNonQuery();
-                    }
+                    using SqliteCommand insert = connection.CreateCommand();
+                    insert.Transaction = transaction;
+                    insert.CommandText = @"INSERT INTO LoyaltyCards(CustomerId, Number, Points, TotalSpent, CreatedAt, UpdatedAt)
+                                         VALUES(@customer, @number, @points, @total, @created, @updated)";
+                    insert.Parameters.AddWithValue("@customer", customerId);
+                    insert.Parameters.AddWithValue("@number", "LC-" + customerId);
+                    insert.Parameters.AddWithValue("@points", Math.Max(0, pointsEarned - redeem));
+                    insert.Parameters.AddWithValue("@total", totals.Total);
+                    insert.Parameters.AddWithValue("@created", now);
+                    insert.Parameters.AddWithValue("@updated", now);
+                    insert.ExecuteNonQuery();
+                }
+                else if (loyalty != null && (pointsEarned != 0 || redeem != 0 || totals.Total > 0))
+                {
+                    using SqliteCommand update = connection.CreateCommand();
+                    update.Transaction = transaction;
+                    update.CommandText = @"UPDATE LoyaltyCards
+                                         SET Points = @points, TotalSpent = @total, UpdatedAt = @updated
+                                         WHERE Id = @id";
+                    update.Parameters.AddWithValue("@id", loyalty.Id);
+                    update.Parameters.AddWithValue("@points", loyaltyBalance);
+                    update.Parameters.AddWithValue("@total", loyalty.TotalSpent + totals.Total);
+                    update.Parameters.AddWithValue("@updated", now);
+                    update.ExecuteNonQuery();
                 }
             }
 

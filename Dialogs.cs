@@ -12,155 +12,154 @@ namespace NexaMartPOS;
 public sealed class ProductEditForm : Form
 {
     private readonly Product _product;
-    private readonly TextBox _name = new TextBox { Font = Theme.UiFont, Width = 360 };
-    private readonly TextBox _sku = new TextBox { Font = Theme.UiFont, Width = 200 };
-    private readonly ComboBox _category = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.UiFont, Width = 200 };
+    private readonly TextBox _name = new TextBox { Font = Theme.UiFont, Width = 320 };
+    private readonly TextBox _sku = new TextBox { Font = Theme.UiFont, Width = 160 };
+    private readonly TextBox _barcode = new TextBox { Font = Theme.UiFont, Width = 160 };
+    private readonly ComboBox _category = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.UiFont, Width = 180 };
+    private readonly ComboBox _department = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.UiFont, Width = 180 };
+    private readonly ComboBox _taxCategory = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.UiFont, Width = 180 };
+    private readonly ComboBox _unit = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.UiFont, Width = 120 };
     private readonly NumericUpDown _price = NumericBox();
     private readonly NumericUpDown _cost = NumericBox();
-    private readonly NumericUpDown _stock = NumericBox();
-    private readonly NumericUpDown _reorder = NumericBox();
-    private readonly ComboBox _icon = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.UiFont, Width = 200 };
+    private readonly NumericUpDown _stock = IntBox();
+    private readonly NumericUpDown _reorder = IntBox();
+    private readonly NumericUpDown _deposit = NumericBox();
+    private readonly NumericUpDown _minAge = IntBox(0, 99);
+    private readonly CheckBox _weighted = new CheckBox { Text = "Weighted item", AutoSize = true };
+    private readonly CheckBox _ageRestricted = new CheckBox { Text = "Age restricted", AutoSize = true };
+    private readonly CheckBox _snap = new CheckBox { Text = "SNAP eligible", AutoSize = true, Checked = true };
+    private readonly CheckBox _active = new CheckBox { Text = "Active", AutoSize = true, Checked = true };
+    private readonly ComboBox _icon = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.UiFont, Width = 160 };
 
     public ProductEditForm(Product product = null)
     {
         _product = product;
         Text = product == null ? "Add Product" : "Edit Product - " + product.Name;
-        FormBorderStyle = FormBorderStyle.FixedDialog;
+        FormBorderStyle = FormBorderStyle.Sizable;
         StartPosition = FormStartPosition.CenterParent;
-        ClientSize = new Size(540, 430);
+        ClientSize = new Size(760, 620);
+        MinimumSize = new Size(700, 560);
         BackColor = Color.White;
         Font = Theme.UiFont;
         BuildInterface();
         LoadData();
     }
 
-    private static NumericUpDown NumericBox()
-    {
-        return new NumericUpDown
-        {
-            Minimum = 0, Maximum = 1000000, DecimalPlaces = 2,
-            Font = Theme.UiFont, Width = 160
-        };
-    }
+    private static NumericUpDown NumericBox() => new NumericUpDown { Minimum = 0, Maximum = 1000000, DecimalPlaces = 2, Font = Theme.UiFont, Width = 140 };
+    private static NumericUpDown IntBox(decimal min = 0, decimal max = 1000000) => new NumericUpDown { Minimum = min, Maximum = max, DecimalPlaces = 0, Font = Theme.UiFont, Width = 140 };
 
     private void BuildInterface()
     {
-        Panel content = new Panel { Dock = DockStyle.Fill, Padding = new Padding(24, 20, 24, 60) };
-        int y = 18;
+        Panel content = new Panel { Dock = DockStyle.Fill, AutoScroll = true, Padding = new Padding(24, 20, 24, 70) };
+        int y = 10;
+        AddSection(content, "Identity", ref y);
         AddRow(content, "Product name *", _name, ref y);
         AddRow(content, "SKU *", _sku, ref y);
+        AddRow(content, "Barcode / UPC", _barcode, ref y);
         AddRow(content, "Category", _category, ref y);
-        AddRow(content, "Selling price (KSh)", _price, ref y);
-        AddRow(content, "Cost price (KSh)", _cost, ref y);
+        AddRow(content, "Department", _department, ref y);
+        AddRow(content, "Icon", _icon, ref y);
+        y += 6; AddSection(content, "Pricing & Tax", ref y);
+        AddRow(content, "Selling price", _price, ref y);
+        AddRow(content, "Cost price", _cost, ref y);
+        AddRow(content, "Tax category", _taxCategory, ref y);
+        AddRow(content, "Deposit amount", _deposit, ref y);
+        y += 6; AddSection(content, "Inventory & Compliance", ref y);
         AddRow(content, "Units in stock", _stock, ref y);
         AddRow(content, "Reorder level", _reorder, ref y);
-        AddRow(content, "Icon", _icon, ref y);
-        content.Controls.Add(new Label
-        {
-            Text = "* required   |   Stock changes are recorded when sales or receipts are posted",
-            Font = Theme.SmallFont, ForeColor = Theme.Muted,
-            Location = new Point(24, 346), AutoSize = true
-        });
+        AddRow(content, "Unit", _unit, ref y);
+        AddCheckRow(content, _weighted, _active, ref y);
+        AddCheckRow(content, _ageRestricted, _snap, ref y);
+        AddRow(content, "Minimum age", _minAge, ref y);
 
         Panel footer = new Panel { Dock = DockStyle.Bottom, Height = 54, BackColor = Color.FromArgb(248, 250, 252) };
-        Button save = Theme.ActionButton("Save Product", "add", true);
-        save.Location = new Point(24, 10);
-        save.Click += Save;
-        Button cancel = Theme.ActionButton("Cancel", "exit");
-        cancel.Location = new Point(146, 10);
-        cancel.Click += (s, e) => { DialogResult = DialogResult.Cancel; Close(); };
+        Button save = Theme.ActionButton("Save Product", "add", true); save.Location = new Point(24, 10); save.Click += Save;
+        Button cancel = Theme.ActionButton("Cancel", "exit"); cancel.Location = new Point(146, 10); cancel.Click += (s, e) => { DialogResult = DialogResult.Cancel; Close(); };
         footer.Controls.AddRange(new Control[] { save, cancel });
-
-        Controls.Add(content);
-        Controls.Add(footer);
+        Controls.Add(content); Controls.Add(footer);
     }
 
+    private static void AddSection(Panel panel, string text, ref int y)
+    {
+        panel.Controls.Add(new Label { Text = text.ToUpperInvariant(), Font = Theme.SectionFont, ForeColor = Theme.Muted, Location = new Point(24, y), AutoSize = true });
+        y += 24;
+    }
     private static void AddRow(Panel panel, string caption, Control control, ref int y)
     {
-        Label label = new Label { Text = caption, Font = Theme.SmallFont, ForeColor = Theme.Muted, Location = new Point(24, y + 4), AutoSize = true };
-        control.Location = new Point(210, y);
-        panel.Controls.AddRange(new Control[] { label, control });
-        y += 40;
+        panel.Controls.Add(new Label { Text = caption, Font = Theme.SmallFont, ForeColor = Theme.Muted, Location = new Point(24, y + 4), AutoSize = true });
+        control.Location = new Point(220, y);
+        panel.Controls.Add(control);
+        y += 36;
+    }
+    private static void AddCheckRow(Panel panel, CheckBox a, CheckBox b, ref int y)
+    {
+        a.Location = new Point(220, y + 2); b.Location = new Point(380, y + 2);
+        panel.Controls.Add(a); panel.Controls.Add(b);
+        y += 34;
     }
 
     private void LoadData()
     {
-        DataTable categories = Database.Query("SELECT Id, Name FROM Categories ORDER BY Name");
-        _category.DataSource = categories;
-        _category.DisplayMember = "Name";
-        _category.ValueMember = "Id";
-
+        _category.DataSource = Database.Query("SELECT Id, Name FROM Categories ORDER BY Name"); _category.DisplayMember = "Name"; _category.ValueMember = "Id";
+        _department.DataSource = Database.Query("SELECT Id, Name FROM Departments ORDER BY Name"); _department.DisplayMember = "Name"; _department.ValueMember = "Id";
+        _taxCategory.DataSource = Database.Query("SELECT Id, Name FROM TaxCategories ORDER BY Id"); _taxCategory.DisplayMember = "Name"; _taxCategory.ValueMember = "Id";
+        _unit.Items.AddRange(new object[] { "each", "kg", "lb", "oz", "pack", "case" });
         _icon.Items.AddRange(new object[] { "product", "drink", "snack", "grocery", "care", "home", "stationery", "tech", "fresh" });
 
         if (_product == null)
         {
-            _price.Value = 100;
-            _cost.Value = 60;
-            _reorder.Value = 5;
-            _icon.SelectedIndex = 0;
+            _price.Value = 100; _cost.Value = 60; _reorder.Value = 5; _icon.SelectedIndex = 0; _unit.SelectedIndex = 0;
             if (_category.Items.Count > 0) _category.SelectedIndex = 0;
+            if (_department.Items.Count > 0) _department.SelectedIndex = 0;
+            if (_taxCategory.Items.Count > 0) _taxCategory.SelectedIndex = 0;
             return;
         }
 
-        _name.Text = _product.Name;
-        _sku.Text = _product.Sku;
-        _category.SelectedValue = _product.CategoryId;
-        _price.Value = _product.Price;
-        _cost.Value = _product.Cost;
-        _stock.Value = _product.StockLevel;
-        _reorder.Value = _product.ReorderLevel;
-        _icon.SelectedItem = _product.ImageKey;
-        if (_icon.SelectedIndex < 0) _icon.SelectedIndex = 0;
+        _name.Text = _product.Name; _sku.Text = _product.Sku; _barcode.Text = _product.Barcode;
+        _category.SelectedValue = _product.CategoryId; _department.SelectedValue = _product.DepartmentId; _taxCategory.SelectedValue = _product.TaxCategoryId;
+        _price.Value = _product.Price; _cost.Value = _product.Cost; _stock.Value = _product.StockLevel; _reorder.Value = _product.ReorderLevel;
+        _deposit.Value = _product.DepositAmount; _minAge.Value = Math.Max(0, Math.Min(99, _product.MinAge));
+        _weighted.Checked = _product.IsWeighted; _ageRestricted.Checked = _product.IsAgeRestricted; _snap.Checked = _product.IsSnapEligible; _active.Checked = _product.IsActive;
+        _unit.SelectedItem = string.IsNullOrWhiteSpace(_product.Unit) ? "each" : _product.Unit; if (_unit.SelectedIndex < 0) _unit.SelectedIndex = 0;
+        _icon.SelectedItem = _product.ImageKey; if (_icon.SelectedIndex < 0) _icon.SelectedIndex = 0;
     }
 
     private void Save(object sender, EventArgs e)
     {
         if (string.IsNullOrWhiteSpace(_name.Text) || string.IsNullOrWhiteSpace(_sku.Text))
-        {
-            MessageBox.Show("Name and SKU are required.", "Validation", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            return;
-        }
-
+        { MessageBox.Show("Name and SKU are required.", "Validation", MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
         try
         {
-            if (_product == null)
+            string sql = _product == null
+                ? @"INSERT INTO Products(Name,Sku,Barcode,CategoryId,DepartmentId,TaxCategoryId,Unit,IsWeighted,IsAgeRestricted,MinAge,IsSnapEligible,DepositAmount,IsActive,Price,Cost,StockLevel,ReorderLevel,ImageKey)
+                    VALUES(@n,@s,@b,@c,@d,@t,@u,@w,@ar,@ma,@snap,@dep,@act,@p,@co,@st,@r,@i)"
+                : @"UPDATE Products SET Name=@n,Sku=@s,Barcode=@b,CategoryId=@c,DepartmentId=@d,TaxCategoryId=@t,Unit=@u,IsWeighted=@w,IsAgeRestricted=@ar,MinAge=@ma,IsSnapEligible=@snap,DepositAmount=@dep,IsActive=@act,Price=@p,Cost=@co,StockLevel=@st,ReorderLevel=@r,ImageKey=@i WHERE Id=@id";
+            Database.Execute(sql, cmd =>
             {
-                Database.Execute(@"INSERT INTO Products(Name, Sku, CategoryId, Price, Cost, StockLevel, ReorderLevel, ImageKey)
-                                   VALUES(@n, @s, @c, @p, @co, @st, @r, @i)", command =>
-                {
-                    command.Parameters.AddWithValue("@n", _name.Text.Trim());
-                    command.Parameters.AddWithValue("@s", _sku.Text.Trim().ToUpperInvariant());
-                    command.Parameters.AddWithValue("@c", _category.SelectedValue);
-                    command.Parameters.AddWithValue("@p", _price.Value);
-                    command.Parameters.AddWithValue("@co", _cost.Value);
-                    command.Parameters.AddWithValue("@st", Convert.ToInt32(_stock.Value));
-                    command.Parameters.AddWithValue("@r", Convert.ToInt32(_reorder.Value));
-                    command.Parameters.AddWithValue("@i", _icon.Text);
-                });
-            }
-            else
-            {
-                Database.Execute(@"UPDATE Products SET Name=@n, Sku=@s, CategoryId=@c, Price=@p, Cost=@co,
-                                   StockLevel=@st, ReorderLevel=@r, ImageKey=@i WHERE Id=@id", command =>
-                {
-                    command.Parameters.AddWithValue("@n", _name.Text.Trim());
-                    command.Parameters.AddWithValue("@s", _sku.Text.Trim().ToUpperInvariant());
-                    command.Parameters.AddWithValue("@c", _category.SelectedValue);
-                    command.Parameters.AddWithValue("@p", _price.Value);
-                    command.Parameters.AddWithValue("@co", _cost.Value);
-                    command.Parameters.AddWithValue("@st", Convert.ToInt32(_stock.Value));
-                    command.Parameters.AddWithValue("@r", Convert.ToInt32(_reorder.Value));
-                    command.Parameters.AddWithValue("@i", _icon.Text);
-                    command.Parameters.AddWithValue("@id", _product.Id);
-                });
-            }
-            DialogResult = DialogResult.OK;
-            Close();
+                cmd.Parameters.AddWithValue("@n", _name.Text.Trim());
+                cmd.Parameters.AddWithValue("@s", _sku.Text.Trim().ToUpperInvariant());
+                cmd.Parameters.AddWithValue("@b", (_barcode.Text ?? "").Trim());
+                cmd.Parameters.AddWithValue("@c", _category.SelectedValue ?? 1);
+                cmd.Parameters.AddWithValue("@d", _department.SelectedValue ?? 1);
+                cmd.Parameters.AddWithValue("@t", _taxCategory.SelectedValue ?? 1);
+                cmd.Parameters.AddWithValue("@u", _unit.SelectedItem?.ToString() ?? "each");
+                cmd.Parameters.AddWithValue("@w", _weighted.Checked ? 1 : 0);
+                cmd.Parameters.AddWithValue("@ar", _ageRestricted.Checked ? 1 : 0);
+                cmd.Parameters.AddWithValue("@ma", Convert.ToInt32(_minAge.Value));
+                cmd.Parameters.AddWithValue("@snap", _snap.Checked ? 1 : 0);
+                cmd.Parameters.AddWithValue("@dep", _deposit.Value);
+                cmd.Parameters.AddWithValue("@act", _active.Checked ? 1 : 0);
+                cmd.Parameters.AddWithValue("@p", _price.Value);
+                cmd.Parameters.AddWithValue("@co", _cost.Value);
+                cmd.Parameters.AddWithValue("@st", Convert.ToInt32(_stock.Value));
+                cmd.Parameters.AddWithValue("@r", Convert.ToInt32(_reorder.Value));
+                cmd.Parameters.AddWithValue("@i", _icon.Text);
+                if (_product != null) cmd.Parameters.AddWithValue("@id", _product.Id);
+            });
+            AuditService.Log("Product", _product?.Id.ToString() ?? _sku.Text.Trim().ToUpperInvariant(), _product == null ? "Create" : "Update", AppSession.CashierName);
+            DialogResult = DialogResult.OK; Close();
         }
-        catch (Exception exception)
-        {
-            MessageBox.Show("Product could not be saved.\n\n" + exception.Message, "Database Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
-        }
+        catch (Exception ex) { MessageBox.Show("Product could not be saved.\n\n" + ex.Message, "Database Error", MessageBoxButtons.OK, MessageBoxIcon.Error); }
     }
 }
 
