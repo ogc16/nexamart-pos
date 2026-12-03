@@ -1,7 +1,8 @@
 ﻿{
-  "code": "en-KE",
-  "name": "English (Kenya)",
-  "culture": "en-KE",
-  "currencySymbol": "KSh",
-  "currencyCode": "KES"
+    "currencyCode":  "KES",
+    "culture":  "en-KE",
+    "code":  "en-KE",
+    "language":  "English",
+    "currencySymbol":  "KSh",
+    "country":  "Kenya"
 }

@@ -1,7 +1,8 @@
 ﻿{
-  "code": "en-GB",
-  "name": "English (United Kingdom)",
-  "culture": "en-GB",
-  "currencySymbol": "£",
-  "currencyCode": "GBP"
+    "currencyCode":  "GBP",
+    "culture":  "en-GB",
+    "code":  "en-GB",
+    "language":  "English",
+    "currencySymbol":  "£",
+    "country":  "United Kingdom"
 }

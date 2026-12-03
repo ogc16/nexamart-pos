@@ -1,7 +1,8 @@
 ﻿{
-  "code": "fr-FR",
-  "name": "French (France)",
-  "culture": "fr-FR",
-  "currencySymbol": "€",
-  "currencyCode": "EUR"
+    "currencyCode":  "EUR",
+    "culture":  "fr-FR",
+    "code":  "fr-FR",
+    "language":  "French",
+    "currencySymbol":  "€",
+    "country":  "France"
 }

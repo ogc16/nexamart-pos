@@ -207,6 +207,7 @@ public static class LocaleService
                     option.Culture = string.IsNullOrWhiteSpace(option.Culture) ? option.Code : option.Culture.Trim();
                     option.CurrencySymbol = string.IsNullOrWhiteSpace(option.CurrencySymbol) ? CurrencySymbol : option.CurrencySymbol.Trim();
                     option.CurrencyCode = string.IsNullOrWhiteSpace(option.CurrencyCode) ? CurrencyCode : option.CurrencyCode.Trim().ToUpperInvariant();
+                    NormalizeLocale(option);
                     if (!loaded.Any(l => string.Equals(l.Code, option.Code, StringComparison.OrdinalIgnoreCase)))
                         loaded.Add(option);
                 }
@@ -219,12 +220,35 @@ public static class LocaleService
 
         if (loaded.Count == 0)
         {
-            loaded.Add(new LocaleOption { Code = "en-KE", Name = "English (Kenya)", Culture = "en-KE", CurrencySymbol = "KSh", CurrencyCode = "KES" });
-            loaded.Add(new LocaleOption { Code = "en-US", Name = "English (United States)", Culture = "en-US", CurrencySymbol = "$", CurrencyCode = "USD" });
-            loaded.Add(new LocaleOption { Code = "en-GB", Name = "English (United Kingdom)", Culture = "en-GB", CurrencySymbol = "£", CurrencyCode = "GBP" });
+            loaded.Add(NormalizeLocale(new LocaleOption { Code = "en-US", Language = "English", Country = "United States", Culture = "en-US", CurrencySymbol = "$", CurrencyCode = "USD" }));
+            loaded.Add(NormalizeLocale(new LocaleOption { Code = "fr-FR", Language = "French", Country = "France", Culture = "fr-FR", CurrencySymbol = "€", CurrencyCode = "EUR" }));
+            loaded.Add(NormalizeLocale(new LocaleOption { Code = "pt-BR", Language = "Portuguese", Country = "Brazil", Culture = "pt-BR", CurrencySymbol = "R$", CurrencyCode = "BRL" }));
+            loaded.Add(NormalizeLocale(new LocaleOption { Code = "es-ES", Language = "Spanish", Country = "Spain", Culture = "es-ES", CurrencySymbol = "€", CurrencyCode = "EUR" }));
+            loaded.Add(NormalizeLocale(new LocaleOption { Code = "zh-CN", Language = "Chinese", Country = "China", Culture = "zh-CN", CurrencySymbol = "¥", CurrencyCode = "CNY" }));
         }
 
         _locales = loaded;
+    }
+
+    private static LocaleOption NormalizeLocale(LocaleOption option)
+    {
+        if (option == null) return option;
+        if (string.IsNullOrWhiteSpace(option.Language) || string.IsNullOrWhiteSpace(option.Country))
+        {
+            string name = option.Name ?? string.Empty;
+            int open = name.IndexOf('(');
+            int close = name.LastIndexOf(')');
+            if (open > 0 && close > open)
+            {
+                if (string.IsNullOrWhiteSpace(option.Language)) option.Language = name.Substring(0, open).Trim();
+                if (string.IsNullOrWhiteSpace(option.Country)) option.Country = name.Substring(open + 1, close - open - 1).Trim();
+            }
+        }
+
+        if (string.IsNullOrWhiteSpace(option.Language)) option.Language = option.Culture;
+        if (string.IsNullOrWhiteSpace(option.Country)) option.Country = option.Code;
+        if (string.IsNullOrWhiteSpace(option.Name)) option.Name = option.Language + " (" + option.Country + ")";
+        return option;
     }
 
     private static CultureInfo ResolveFallbackCulture(string name)
@@ -244,9 +268,16 @@ public sealed class LocaleOption
 {
     public string Code { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
+    public string Language { get; set; } = string.Empty;
+    public string Country { get; set; } = string.Empty;
     public string Culture { get; set; } = string.Empty;
     public string CurrencySymbol { get; set; } = string.Empty;
     public string CurrencyCode { get; set; } = string.Empty;
 
-    public override string ToString() => string.IsNullOrWhiteSpace(Name) ? Code : Name;
+    public override string ToString()
+    {
+        if (!string.IsNullOrWhiteSpace(Language) && !string.IsNullOrWhiteSpace(Country))
+            return Language + " (" + Country + ")";
+        return string.IsNullOrWhiteSpace(Name) ? Code : Name;
+    }
 }

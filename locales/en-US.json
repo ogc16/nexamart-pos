@@ -1,7 +1,8 @@
 ﻿{
-  "code": "en-US",
-  "name": "English (United States)",
-  "culture": "en-US",
-  "currencySymbol": "$",
-  "currencyCode": "USD"
+    "currencyCode":  "USD",
+    "culture":  "en-US",
+    "code":  "en-US",
+    "language":  "English",
+    "currencySymbol":  "$",
+    "country":  "United States"
 }
