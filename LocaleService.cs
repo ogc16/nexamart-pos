@@ -17,6 +17,7 @@ public static class LocaleService
 {
     private static CultureInfo _culture = ResolveFallbackCulture("en-KE");
     private static IReadOnlyList<LocaleOption> _locales = Array.Empty<LocaleOption>();
+    public static event Action SettingsChanged;
 
     public static string ShopName { get; private set; } = "NexaMart";
     public static string TaxId { get; private set; } = "00000000";
@@ -90,6 +91,8 @@ public static class LocaleService
         {
             // Ignore - defaults/preset already applied.
         }
+
+        SettingsChanged?.Invoke();
     }
 
     public static void SaveSettings(IEnumerable<KeyValuePair<string, string>> settings)
