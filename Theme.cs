@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.IO;
 using System.Windows.Forms;
 
 namespace NexaMartPOS;
@@ -58,6 +59,31 @@ public static class Theme
     public static readonly Font MonoFont = Sans(9.5F);
     public static readonly Font NavFont = Sans(9.5F);
     public static readonly Font NavFontBold = Sans(9.5F, FontStyle.Bold);
+
+    public static readonly System.Drawing.Icon AppIcon = LoadAppIcon();
+
+    private static System.Drawing.Icon LoadAppIcon()
+    {
+        try
+        {
+            string exe = Application.ExecutablePath;
+            if (!string.IsNullOrWhiteSpace(exe) && File.Exists(exe))
+            {
+                System.Drawing.Icon extracted = System.Drawing.Icon.ExtractAssociatedIcon(exe);
+                if (extracted != null) return extracted;
+            }
+        }
+        catch { }
+
+        try
+        {
+            string path = Path.Combine(AppContext.BaseDirectory, "Assets", "app.ico");
+            if (File.Exists(path)) return new System.Drawing.Icon(path);
+        }
+        catch { }
+
+        return SystemIcons.Application;
+    }
 
     private static readonly Dictionary<string, (Color Colour, string Glyph)> Icons = new()
     {

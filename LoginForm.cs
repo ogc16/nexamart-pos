@@ -19,6 +19,7 @@ public sealed class LoginForm : Form
     public LoginForm()
     {
         Text = LocaleService.T("login.title", "NexaMart POS - Sign In");
+        Icon = Theme.AppIcon;
         BackColor = Theme.Background;
         Font = Theme.UiFont;
         FormBorderStyle = FormBorderStyle.FixedDialog;
