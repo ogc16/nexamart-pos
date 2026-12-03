@@ -525,105 +525,186 @@ public sealed class HelpForm : Form
     public HelpForm()
     {
         Text = "NexaMart POS - User Guide";
-        ClientSize = new Size(700, 560);
+        ClientSize = new Size(920, 700);
         StartPosition = FormStartPosition.CenterParent;
         FormBorderStyle = FormBorderStyle.Sizable;
-        MinimumSize = new Size(560, 460);
-        BackColor = Color.White;
+        MinimumSize = new Size(720, 520);
+        BackColor = Theme.Background;
+        Font = Theme.UiFont;
 
-        TextBox guide = new TextBox
-        {
-            Multiline = true,
-            ReadOnly = true,
-            ScrollBars = ScrollBars.Both,
-            Dock = DockStyle.Fill,
-            Font = Theme.Sans(10F),
-            BackColor = Color.FromArgb(250, 251, 253),
-            Text = GuideText
-        };
-        Controls.Add(guide);
+        Controls.Add(BuildBody());
+        Controls.Add(BuildHeader());
     }
 
-    private const string GuideText = @"NEXAMART POS - USER GUIDE
-=========================
+    private Control BuildHeader()
+    {
+        Panel header = new Panel { Dock = DockStyle.Top, Height = 92, BackColor = Theme.PrimaryDark, Padding = new Padding(24, 16, 24, 12) };
+        Label title = new Label
+        {
+            Text = "User Guide",
+            Font = Theme.Sans(22F, FontStyle.Bold),
+            ForeColor = Color.White,
+            AutoSize = true,
+            Location = new Point(24, 14)
+        };
+        Label subtitle = new Label
+        {
+            Text = "Quick reference for sign-in, checkout, inventory, reports, and settings.",
+            Font = Theme.SmallFont,
+            ForeColor = Color.FromArgb(210, 228, 245),
+            AutoSize = true,
+            Location = new Point(26, 52)
+        };
+        header.Controls.Add(title);
+        header.Controls.Add(subtitle);
+        return header;
+    }
 
-WHAT PROBLEM DOES THIS SOLVE?
-A small retail shop loses money when sales are written on paper: totals are
-miscalculated, stock runs out without warning and there is no audit trail.
-NexaMart POS records every sale as a database transaction, reduces stock
-automatically and produces a receipt and reports.
+    private Control BuildBody()
+    {
+        Panel scroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true, BackColor = Theme.Background, Padding = new Padding(20, 16, 20, 20) };
 
-GETTING STARTED
-1. Dashboard    - KPI cards, 7-day sales chart and recent transactions.
-2. New Sale     - scan/search a product or tap a quick tile, use the +/- buttons
-                  to set quantity, choose the customer, press F2 and take the
-                  payment (single or split). Press Hold Sale to park a ticket.
-3. Products     - add/edit products, filter by category, see low-stock rows.
-4. Receive Stock - post a supplier delivery; stock levels and movement log
-                  are updated in the same transaction.
-5. Customers    - maintain customer records and view purchase history.
-6. Sales History - filter sales by date and view line items or receipts.
-7. Report Center - sales, product and inventory reports via the tree view.
-8. QR Scanning   - point a QR scanner at the scan box and press Enter, use
-                    ""From Image"" to decode a QR file, or type the SKU directly.
-9. QR Labels     - select a product and press ""Item QR"" to print/save a label.
-10. Receipt QR   - completed sales show a signed QR receipt you can save or print.
+        TableLayoutPanel stack = new TableLayoutPanel
+        {
+            Dock = DockStyle.Top,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            ColumnCount = 1,
+            Margin = Padding.Empty,
+            Padding = Padding.Empty
+        };
+        stack.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
 
-KEYBOARD SHORTCUTS
-Ctrl+N  New Sale          Ctrl+P  Products
-Ctrl+R  Receive Stock     Ctrl+H  Sales History
-Ctrl+U  Customers         Ctrl+G  Report Center
-F3      Focus scan box    F2      Complete sale (in Point of Sale)
-Delete  Remove selected cart line
-Alt+F4  Exit
+        int row = 0;
+        void AddSection(string title, IEnumerable<(string Label, string Text)> items)
+        {
+            stack.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            stack.Controls.Add(Section(title, items), 0, row++);
+        }
 
-TRANSACTION SAFETY
-A sale writes the Sales header, SaleItems rows, Payments rows, StockMovements
-rows and the product stock update inside ONE SQLite transaction. If stock is
-insufficient or any insert fails, the transaction is rolled back so the database
-never contains a half-finished sale.
+        AddSection("Getting started", new[]
+        {
+            ("Sign in", "Use your cashier username and PIN before the workspace opens. Admins can access Reports and approve stock overrides."),
+            ("Default home", "The app opens on New Sale so checkout is ready at the counter. Use the sidebar to move to other screens."),
+            ("Sign out", "Use the Sign out button in the top bar to switch users without closing the app.")
+        });
 
-SPLIT PAYMENTS
-One sale can be paid with several methods at once (for example part cash and
-part mobile money). Open the payment step with F2, choose a method, enter the
-amount and tap ""ADD PAYMENT"". Repeat for each method, or tap ""Exact"" to enter
-the remaining balance. The receipt prints a payment breakdown and the change
-due.
+        AddSection("Point of sale", new[]
+        {
+            ("Scan or search", "Scan a QR/barcode or type a product name/SKU. Add items with Enter or by tapping product tiles."),
+            ("Cart", "Adjust quantities, remove lines, apply discounts, and select a customer before completing payment."),
+            ("Hold / resume", "Park a ticket with Hold Sale and resume it later. Stock is deducted only when the sale is completed."),
+            ("Payments", "Complete sales with single or split tender, including cash/mobile/card/store credit methods configured for the shop.")
+        });
 
-CHANGE DUE
-When cash is tendered above the total, the payment step calculates and displays
-the change due in a large touch-friendly typeface.
+        AddSection("Inventory & catalog", new[]
+        {
+            ("Products", "Manage catalogue, categories, pricing, stock levels, and low-stock visibility."),
+            ("Receive stock", "Post supplier deliveries and keep stock movement history clean."),
+            ("Stock count", "Count physical stock and post variances with an audit trail."),
+            ("Promotions", "Create and manage product specials/discount rules.")
+        });
 
-HELD SALES
-A cashier can press ""Hold Sale"" to park the current ticket (in the database, not
-memory), serve the next customer and later open ""Held Sales"" to resume or delete
-it. Stock is only deducted when the resumed sale is finally completed.
+        AddSection("Customers, sales, and reports", new[]
+        {
+            ("Customers", "Maintain customer records and review purchase history."),
+            ("Sales history", "Filter completed sales, inspect line items, and reopen receipts."),
+            ("Refunds", "Process refunds from Sales History where permitted; actions are recorded."),
+            ("Report Center", "Run operational reports by date range and export/print where needed. Reports are admin-gated.")
+        });
 
-STOCK OVERRIDE
-Selling more units than are on the shelf is blocked during checkout. Only the
-Admin cashier may approve an override; every override is written to the
-StockOverrides audit table.
+        AddSection("Settings & local data", new[]
+        {
+            ("Settings", "Choose language and country from locale presets, then adjust currency symbol/code as needed."),
+            ("Locales", "Locale presets are loaded from the app's locales/*.json files and saved in local SQLite settings."),
+            ("Data storage", "Data is stored locally in <application folder>\\Data\\nexamart.db. Receipts and labels can be printed or saved.")
+        });
 
-DATA STORAGE
-A local SQLite relational database is created automatically on first run at:
-    <application folder>\Data\nexamart.db
-Tables: Categories, Products, Customers, Sales, SaleItems, Payments,
-StockMovements, HeldSales, HeldSaleItems, StockOverrides, Settings.
-Foreign keys and CHECK constraints are enforced by SQLite.
+        AddSection("Keyboard shortcuts", new[]
+        {
+            ("Navigation", "Ctrl+N New Sale, Ctrl+P Products, Ctrl+R Receive Stock, Ctrl+H Sales History, Ctrl+U Customers, Ctrl+G Reports."),
+            ("Checkout", "F3 focus scan box, F2 complete sale, Delete remove selected cart line."),
+            ("General", "F1 User Guide, Ctrl+S toggle sidebar, Alt+F4 exit.")
+        });
 
-RECEIPTS
-Every completed sale prints (or saves as PNG) a 58mm thermal receipt rendered
-through PrintDocument. It contains the shop name, tax ID, invoice, date/time,
-cashier, customer, line items, subtotal, discount, tax, total, payment
-breakdown, change due and the thank-you footer. Money and dates use the local
-locale service.
+        scroll.Controls.Add(stack);
+        return scroll;
+    }
 
-TIPS
-- Double-click a product in Point of Sale to add it to the cart.
-- Most QR scanners behave like a keyboard: just focus the scan box and scan.
-- Receipt QR codes contain the invoice, date, total and a SHA-256 fingerprint.
-- Edit the quantity cell in the cart; totals recalculate immediately.
-- Orange rows in Products mean stock is at or below the reorder level.
-- Delete is blocked for records that are referenced by past transactions.
-";
+    private Control Section(string title, IEnumerable<(string Label, string Text)> items)
+    {
+        Panel card = Theme.CardPanel();
+        card.Dock = DockStyle.Top;
+        card.Margin = new Padding(0, 0, 0, 14);
+        card.Padding = new Padding(18, 14, 18, 14);
+        card.AutoSize = true;
+        card.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+
+        TableLayoutPanel layout = new TableLayoutPanel
+        {
+            Dock = DockStyle.Top,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            ColumnCount = 1,
+            RowCount = 1 + items.Count(),
+            Margin = Padding.Empty
+        };
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+
+        Label heading = new Label
+        {
+            Text = title,
+            Font = Theme.Sans(13F, FontStyle.Bold),
+            ForeColor = Theme.Ink,
+            AutoSize = true,
+            Margin = new Padding(0, 0, 0, 10)
+        };
+        layout.Controls.Add(heading, 0, 0);
+
+        int row = 1;
+        foreach ((string Label, string Text) item in items)
+        {
+            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            layout.Controls.Add(ItemRow(item.Label, item.Text), 0, row++);
+        }
+
+        card.Controls.Add(layout);
+        return card;
+    }
+
+    private static Control ItemRow(string label, string text)
+    {
+        TableLayoutPanel row = new TableLayoutPanel
+        {
+            Dock = DockStyle.Top,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            ColumnCount = 2,
+            Margin = new Padding(0, 0, 0, 8),
+            Padding = new Padding(0, 0, 0, 8)
+        };
+        row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 170));
+        row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+
+        Label lbl = new Label
+        {
+            Text = label,
+            Font = Theme.Sans(9.5F, FontStyle.Bold),
+            ForeColor = Theme.PrimaryDark,
+            AutoSize = true,
+            Margin = new Padding(0, 2, 10, 0)
+        };
+        Label body = new Label
+        {
+            Text = text,
+            Font = Theme.BodyFont,
+            ForeColor = Theme.Ink,
+            AutoSize = true,
+            MaximumSize = new Size(620, 0),
+            Margin = Padding.Empty
+        };
+        row.Controls.Add(lbl, 0, 0);
+        row.Controls.Add(body, 1, 0);
+        return row;
+    }
 }
