@@ -25,16 +25,16 @@ public sealed class ProductEditForm : Form
     private readonly NumericUpDown _reorder = IntBox();
     private readonly NumericUpDown _deposit = NumericBox();
     private readonly NumericUpDown _minAge = IntBox(0, 99);
-    private readonly CheckBox _weighted = new CheckBox { Text = "Weighted item", AutoSize = true };
-    private readonly CheckBox _ageRestricted = new CheckBox { Text = "Age restricted", AutoSize = true };
-    private readonly CheckBox _snap = new CheckBox { Text = "SNAP eligible", AutoSize = true, Checked = true };
-    private readonly CheckBox _active = new CheckBox { Text = "Active", AutoSize = true, Checked = true };
+    private readonly CheckBox _weighted = new CheckBox { Text = LocaleService.T("dialogs.product.weightedItem", "Weighted item"), AutoSize = true };
+    private readonly CheckBox _ageRestricted = new CheckBox { Text = LocaleService.T("dialogs.product.ageRestricted", "Age restricted"), AutoSize = true };
+    private readonly CheckBox _snap = new CheckBox { Text = LocaleService.T("dialogs.product.snapEligible", "SNAP eligible"), AutoSize = true, Checked = true };
+    private readonly CheckBox _active = new CheckBox { Text = LocaleService.T("dialogs.product.active", "Active"), AutoSize = true, Checked = true };
     private readonly ComboBox _icon = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.UiFont, Width = 160 };
 
     public ProductEditForm(Product product = null)
     {
         _product = product;
-        Text = product == null ? "Add Product" : "Edit Product - " + product.Name;
+        Text = product == null ? LocaleService.T("dialogs.product.addTitle", "Add Product") : LocaleService.T("dialogs.product.editTitle", "Edit Product - ") + product.Name;
         FormBorderStyle = FormBorderStyle.Sizable;
         StartPosition = FormStartPosition.CenterParent;
         ClientSize = new Size(760, 620);
@@ -52,29 +52,29 @@ public sealed class ProductEditForm : Form
     {
         Panel content = new Panel { Dock = DockStyle.Fill, AutoScroll = true, Padding = new Padding(24, 20, 24, 70) };
         int y = 10;
-        AddSection(content, "Identity", ref y);
-        AddRow(content, "Product name *", _name, ref y);
-        AddRow(content, "SKU *", _sku, ref y);
-        AddRow(content, "Barcode / UPC", _barcode, ref y);
-        AddRow(content, "Category", _category, ref y);
-        AddRow(content, "Department", _department, ref y);
-        AddRow(content, "Icon", _icon, ref y);
-        y += 6; AddSection(content, "Pricing & Tax", ref y);
-        AddRow(content, "Selling price", _price, ref y);
-        AddRow(content, "Cost price", _cost, ref y);
-        AddRow(content, "Tax category", _taxCategory, ref y);
-        AddRow(content, "Deposit amount", _deposit, ref y);
-        y += 6; AddSection(content, "Inventory & Compliance", ref y);
-        AddRow(content, "Units in stock", _stock, ref y);
-        AddRow(content, "Reorder level", _reorder, ref y);
-        AddRow(content, "Unit", _unit, ref y);
+        AddSection(content, LocaleService.T("dialogs.product.identity", "Identity"), ref y);
+        AddRow(content, LocaleService.T("dialogs.product.name", "Product name *"), _name, ref y);
+        AddRow(content, LocaleService.T("dialogs.product.sku", "SKU *"), _sku, ref y);
+        AddRow(content, LocaleService.T("dialogs.product.barcode", "Barcode / UPC"), _barcode, ref y);
+        AddRow(content, LocaleService.T("dialogs.product.category", "Category"), _category, ref y);
+        AddRow(content, LocaleService.T("dialogs.product.department", "Department"), _department, ref y);
+        AddRow(content, LocaleService.T("dialogs.product.icon", "Icon"), _icon, ref y);
+        y += 6; AddSection(content, LocaleService.T("dialogs.product.pricingTax", "Pricing & Tax"), ref y);
+        AddRow(content, LocaleService.T("dialogs.product.sellingPrice", "Selling price"), _price, ref y);
+        AddRow(content, LocaleService.T("dialogs.product.costPrice", "Cost price"), _cost, ref y);
+        AddRow(content, LocaleService.T("dialogs.product.taxCategory", "Tax category"), _taxCategory, ref y);
+        AddRow(content, LocaleService.T("dialogs.product.depositAmount", "Deposit amount"), _deposit, ref y);
+        y += 6; AddSection(content, LocaleService.T("dialogs.product.inventoryCompliance", "Inventory & Compliance"), ref y);
+        AddRow(content, LocaleService.T("dialogs.product.unitsInStock", "Units in stock"), _stock, ref y);
+        AddRow(content, LocaleService.T("dialogs.product.reorderLevel", "Reorder level"), _reorder, ref y);
+        AddRow(content, LocaleService.T("dialogs.product.unit", "Unit"), _unit, ref y);
         AddCheckRow(content, _weighted, _active, ref y);
         AddCheckRow(content, _ageRestricted, _snap, ref y);
-        AddRow(content, "Minimum age", _minAge, ref y);
+        AddRow(content, LocaleService.T("dialogs.product.minimumAge", "Minimum age"), _minAge, ref y);
 
         Panel footer = new Panel { Dock = DockStyle.Bottom, Height = 54, BackColor = Color.FromArgb(248, 250, 252) };
-        Button save = Theme.ActionButton("Save Product", "add", true); save.Location = new Point(24, 10); save.Click += Save;
-        Button cancel = Theme.ActionButton("Cancel", "exit"); cancel.Location = new Point(146, 10); cancel.Click += (s, e) => { DialogResult = DialogResult.Cancel; Close(); };
+        Button save = Theme.ActionButton(LocaleService.T("dialogs.product.save", "Save Product"), "add", true); save.Location = new Point(24, 10); save.Click += Save;
+        Button cancel = Theme.ActionButton(LocaleService.T("dialogs.common.cancel", "Cancel"), "exit"); cancel.Location = new Point(146, 10); cancel.Click += (s, e) => { DialogResult = DialogResult.Cancel; Close(); };
         footer.Controls.AddRange(new Control[] { save, cancel });
         Controls.Add(content); Controls.Add(footer);
     }
@@ -127,7 +127,7 @@ public sealed class ProductEditForm : Form
     private void Save(object sender, EventArgs e)
     {
         if (string.IsNullOrWhiteSpace(_name.Text) || string.IsNullOrWhiteSpace(_sku.Text))
-        { MessageBox.Show("Name and SKU are required.", "Validation", MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
+        { MessageBox.Show(LocaleService.T("dialogs.product.validationNameSku", "Name and SKU are required."), LocaleService.T("dialogs.common.validation", "Validation"), MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
         try
         {
             string sql = _product == null
@@ -159,7 +159,7 @@ public sealed class ProductEditForm : Form
             AuditService.Log("Product", _product?.Id.ToString() ?? _sku.Text.Trim().ToUpperInvariant(), _product == null ? "Create" : "Update", AppSession.CashierName);
             DialogResult = DialogResult.OK; Close();
         }
-        catch (Exception ex) { MessageBox.Show("Product could not be saved.\n\n" + ex.Message, "Database Error", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+        catch (Exception ex) { MessageBox.Show(LocaleService.T("dialogs.product.saveFailed", "Product could not be saved.") + "\n\n" + ex.Message, LocaleService.T("dialogs.common.databaseError", "Database Error"), MessageBoxButtons.OK, MessageBoxIcon.Error); }
     }
 }
 
@@ -173,7 +173,7 @@ public sealed class CustomerEditForm : Form
     public CustomerEditForm(Customer customer = null)
     {
         _customer = customer;
-        Text = customer == null ? "Add Customer" : "Edit Customer";
+        Text = customer == null ? LocaleService.T("dialogs.customer.addTitle", "Add Customer") : LocaleService.T("dialogs.customer.editTitle", "Edit Customer");
         FormBorderStyle = FormBorderStyle.FixedDialog;
         StartPosition = FormStartPosition.CenterParent;
         ClientSize = new Size(500, 260);
@@ -182,15 +182,15 @@ public sealed class CustomerEditForm : Form
 
         Panel content = new Panel { Dock = DockStyle.Fill, Padding = new Padding(24, 20, 24, 60) };
         int y = 22;
-        AddRow(content, "Full name *", _name, ref y);
-        AddRow(content, "Phone", _phone, ref y);
-        AddRow(content, "Email", _email, ref y);
+        AddRow(content, LocaleService.T("dialogs.customer.fullName", "Full name *"), _name, ref y);
+        AddRow(content, LocaleService.T("dialogs.customer.phone", "Phone"), _phone, ref y);
+        AddRow(content, LocaleService.T("dialogs.customer.email", "Email"), _email, ref y);
 
         Panel footer = new Panel { Dock = DockStyle.Bottom, Height = 54, BackColor = Color.FromArgb(248, 250, 252) };
-        Button save = Theme.ActionButton("Save Customer", "add", true);
+        Button save = Theme.ActionButton(LocaleService.T("dialogs.customer.save", "Save Customer"), "add", true);
         save.Location = new Point(24, 10);
         save.Click += Save;
-        Button cancel = Theme.ActionButton("Cancel", "exit");
+        Button cancel = Theme.ActionButton(LocaleService.T("dialogs.common.cancel", "Cancel"), "exit");
         cancel.Location = new Point(146, 10);
         cancel.Click += (s, e) => { DialogResult = DialogResult.Cancel; Close(); };
         footer.Controls.AddRange(new Control[] { save, cancel });
@@ -218,7 +218,7 @@ public sealed class CustomerEditForm : Form
     {
         if (string.IsNullOrWhiteSpace(_name.Text))
         {
-            MessageBox.Show("Customer name is required.", "Validation", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            MessageBox.Show(LocaleService.T("dialogs.customer.nameRequired", "Customer name is required."), LocaleService.T("dialogs.common.validation", "Validation"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
 
@@ -259,7 +259,7 @@ public sealed class ReceiptForm : Form
 
     public ReceiptForm(string invoice)
     {
-        Text = "Receipt - " + invoice;
+        Text = LocaleService.T("dialogs.receipt.title", "Receipt - ") + invoice;
         ClientSize = new Size(560, 680);
         StartPosition = FormStartPosition.CenterParent;
         FormBorderStyle = FormBorderStyle.Sizable;
@@ -273,7 +273,7 @@ public sealed class ReceiptForm : Form
 
         if (sale.Rows.Count == 0)
         {
-            Controls.Add(new Label { Text = "Receipt not found.", Dock = DockStyle.Fill, Font = Theme.UiFont, TextAlign = ContentAlignment.MiddleCenter });
+            Controls.Add(new Label { Text = LocaleService.T("dialogs.receipt.notFound", "Receipt not found."), Dock = DockStyle.Fill, Font = Theme.UiFont, TextAlign = ContentAlignment.MiddleCenter });
             return;
         }
 
@@ -294,20 +294,20 @@ public sealed class ReceiptForm : Form
         };
         Label verify = new Label
         {
-            Text = "Scan this QR to verify the receipt.\n\n" + QrService.ReceiptPayload(_sale),
+            Text = LocaleService.T("dialogs.receipt.scanToVerify", "Scan this QR to verify the receipt.") + "\n\n" + QrService.ReceiptPayload(_sale),
             Font = Theme.SmallFont,
             ForeColor = Theme.Text,
             Location = new Point(190, 18),
             MaximumSize = new Size(340, 110),
             AutoSize = true
         };
-        Button save = Theme.ActionButton("Save Receipt PNG", "report");
+        Button save = Theme.ActionButton(LocaleService.T("dialogs.receipt.savePng", "Save Receipt PNG"), "report");
         save.Location = new Point(190, 152);
         save.Click += SaveReceipt;
-        Button print = Theme.ActionButton("Print", "receipt");
+        Button print = Theme.ActionButton(LocaleService.T("dialogs.common.print", "Print"), "receipt");
         print.Location = new Point(348, 152);
         print.Click += PrintReceipt;
-        Button close = Theme.ActionButton("Close", "exit");
+        Button close = Theme.ActionButton(LocaleService.T("dialogs.common.close", "Close"), "exit");
         close.Location = new Point(190, 198);
         close.Click += (s, e) => Close();
         top.Controls.AddRange(new Control[] { picture, verify, save, print, close });
@@ -332,7 +332,7 @@ public sealed class ReceiptForm : Form
         string invoice = _sale["InvoiceNo"].ToString();
         using SaveFileDialog dialog = new SaveFileDialog
         {
-            Filter = "PNG image|*.png",
+            Filter = LocaleService.T("dialogs.receipt.pngFilter", "PNG image|*.png"),
             FileName = "Receipt_" + invoice + ".png"
         };
         if (dialog.ShowDialog(this) != DialogResult.OK) return;
@@ -340,13 +340,13 @@ public sealed class ReceiptForm : Form
         {
             Bitmap image = _thermalImage ?? _receiptImage;
             image.Save(dialog.FileName, ImageFormat.Png);
-            MessageBox.Show("Receipt saved as a PNG with its verification QR code.",
-                "Receipt Saved", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show(LocaleService.T("dialogs.receipt.savedMessage", "Receipt saved as a PNG with its verification QR code."),
+                LocaleService.T("dialogs.receipt.savedTitle", "Receipt Saved"), MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
         catch (Exception exception)
         {
-            MessageBox.Show("Could not save the receipt.\n\n" + exception.Message,
-                "Save Failed", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show(LocaleService.T("dialogs.receipt.saveFailedMessage", "Could not save the receipt.") + "\n\n" + exception.Message,
+                LocaleService.T("dialogs.common.saveFailed", "Save Failed"), MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
 
@@ -356,7 +356,7 @@ public sealed class ReceiptForm : Form
         if (_thermalImage == null)
             _thermalImage = QrService.ThermalReceiptImage(_receiptText, invoice, _qr);
 
-        using PrintDocument document = new PrintDocument { DocumentName = "Receipt " + invoice };
+        using PrintDocument document = new PrintDocument { DocumentName = LocaleService.T("dialogs.receipt.documentName", "Receipt ") + invoice };
         document.DefaultPageSettings.PaperSize = new PaperSize("58mmThermal", 228, 500);
         document.PrintPage += (sender2, args) =>
         {
@@ -375,8 +375,8 @@ public sealed class ReceiptForm : Form
         }
         catch (Exception exception)
         {
-            MessageBox.Show("Could not print the receipt.\n\n" + exception.Message,
-                "Print Failed", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show(LocaleService.T("dialogs.receipt.printFailedMessage", "Could not print the receipt.") + "\n\n" + exception.Message,
+                LocaleService.T("dialogs.common.printFailed", "Print Failed"), MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
 
@@ -408,18 +408,18 @@ public sealed class ReceiptForm : Form
 
         StringBuilder text = new StringBuilder();
         text.AppendLine("====================================================");
-        text.AppendLine(LocaleService.ShopName.ToUpperInvariant() + " POS");
+        text.AppendLine(LocaleService.ShopName.ToUpperInvariant() + " " + LocaleService.T("dialogs.receipt.pos", "POS"));
         text.AppendLine("       NexaMart Retail");
         text.AppendLine("====================================================");
-        text.AppendLine("Shop      : " + LocaleService.ShopName);
-        text.AppendLine("Tax ID     : " + LocaleService.TaxId);
-        text.AppendLine("Invoice   : " + invoice);
-        text.AppendLine("Date      : " + LocaleService.FormatDateTime(Convert.ToDateTime(row["SaleDate"])));
-        text.AppendLine("Cashier   : " + row["Cashier"]);
-        text.AppendLine("Customer  : " + row["Customer"]);
-        text.AppendLine("Phone     : " + row["Phone"]);
+        text.AppendLine(LocaleService.T("dialogs.receipt.shop", "Shop") + "      : " + LocaleService.ShopName);
+        text.AppendLine(LocaleService.T("dialogs.receipt.taxId", "Tax ID") + "     : " + LocaleService.TaxId);
+        text.AppendLine(LocaleService.T("dialogs.receipt.invoice", "Invoice") + "   : " + invoice);
+        text.AppendLine(LocaleService.T("dialogs.receipt.date", "Date") + "      : " + LocaleService.FormatDateTime(Convert.ToDateTime(row["SaleDate"])));
+        text.AppendLine(LocaleService.T("dialogs.receipt.cashier", "Cashier") + "   : " + row["Cashier"]);
+        text.AppendLine(LocaleService.T("dialogs.receipt.customer", "Customer") + "  : " + row["Customer"]);
+        text.AppendLine(LocaleService.T("dialogs.receipt.phone", "Phone") + "     : " + row["Phone"]);
         text.AppendLine("----------------------------------------------------");
-        text.AppendLine(string.Format("{0,-26} {1,4} {2,10} {3,11}", "ITEM", "QTY", "PRICE", "TOTAL"));
+        text.AppendLine(string.Format("{0,-26} {1,4} {2,10} {3,11}", LocaleService.T("dialogs.receipt.item", "ITEM"), LocaleService.T("dialogs.receipt.qty", "QTY"), LocaleService.T("dialogs.receipt.price", "PRICE"), LocaleService.T("dialogs.receipt.totalCol", "TOTAL")));
         text.AppendLine("----------------------------------------------------");
 
         DataTable items = Database.Query("SELECT ProductName, Quantity, UnitPrice, LineTotal FROM SaleItems WHERE SaleId = @id",
@@ -434,27 +434,27 @@ public sealed class ReceiptForm : Form
         }
 
         text.AppendLine("----------------------------------------------------");
-        text.AppendLine(string.Format("{0,41} {1,11}", "Subtotal", Convert.ToDecimal(row["SubTotal"]).ToString("N2")));
-        text.AppendLine(string.Format("{0,41} {1,11}", "Discount", Convert.ToDecimal(row["Discount"]).ToString("N2")));
+        text.AppendLine(string.Format("{0,41} {1,11}", LocaleService.T("dialogs.receipt.subtotal", "Subtotal"), Convert.ToDecimal(row["SubTotal"]).ToString("N2")));
+        text.AppendLine(string.Format("{0,41} {1,11}", LocaleService.T("dialogs.receipt.discount", "Discount"), Convert.ToDecimal(row["Discount"]).ToString("N2")));
         text.AppendLine(string.Format("{0,41} {1,11}", LocaleService.TaxLabel, Convert.ToDecimal(row["Tax"]).ToString("N2")));
         text.AppendLine("====================================================");
-        text.AppendLine(string.Format("{0,41} {1,11}", "TOTAL", Convert.ToDecimal(row["Total"]).ToString("N2", System.Globalization.CultureInfo.CurrentCulture)));
+        text.AppendLine(string.Format("{0,41} {1,11}", LocaleService.T("dialogs.receipt.total", "TOTAL"), Convert.ToDecimal(row["Total"]).ToString("N2", System.Globalization.CultureInfo.CurrentCulture)));
         text.AppendLine("====================================================");
         text.AppendLine();
-        text.AppendLine("Payment   : " + paymentSummary);
+        text.AppendLine(LocaleService.T("dialogs.receipt.payment", "Payment") + "   : " + paymentSummary);
         foreach (PaymentLine payment in lines)
         {
-            text.AppendLine(string.Format("{0,-12} {1,11} Tendered {2,11} Change {3,8}",
+            text.AppendLine(string.Format("{0,-12} {1,11} " + LocaleService.T("dialogs.receipt.tendered", "Tendered") + " {2,11} " + LocaleService.T("dialogs.receipt.change", "Change") + " {3,8}",
                 Truncate(payment.Method, 12),
                 LocaleService.Money(payment.Amount),
                 LocaleService.Money(payment.Tendered),
                 LocaleService.Money(payment.Change)));
         }
-        text.AppendLine("Change Due: " + LocaleService.Money(lines.Sum(payment => payment.Change)));
+        text.AppendLine(LocaleService.T("dialogs.receipt.changeDue", "Change Due") + ": " + LocaleService.Money(lines.Sum(payment => payment.Change)));
         text.AppendLine("====================================================");
         text.AppendLine();
         text.AppendLine(LocaleService.ReceiptFooter);
-        text.AppendLine("   Goods sold are not returnable without receipt.");
+        text.AppendLine("   " + LocaleService.T("dialogs.receipt.notReturnable", "Goods sold are not returnable without receipt."));
         return text.ToString();
     }
 
@@ -472,7 +472,7 @@ public sealed class ItemQrForm : Form
     public ItemQrForm(Product product)
     {
         _product = product;
-        Text = "Item QR Label - " + product.Name;
+        Text = LocaleService.T("dialogs.itemQr.title", "Item QR Label - ") + product.Name;
         ClientSize = new Size(380, 450);
         StartPosition = FormStartPosition.CenterParent;
         FormBorderStyle = FormBorderStyle.FixedDialog;
@@ -489,10 +489,10 @@ public sealed class ItemQrForm : Form
             Location = new Point(28, 16),
             Size = new Size(320, 360)
         };
-        Button save = Theme.ActionButton("Save Label PNG", "report");
+        Button save = Theme.ActionButton(LocaleService.T("dialogs.itemQr.savePng", "Save Label PNG"), "report");
         save.Location = new Point(34, 386);
         save.Click += SaveLabel;
-        Button close = Theme.ActionButton("Close", "exit");
+        Button close = Theme.ActionButton(LocaleService.T("dialogs.common.close", "Close"), "exit");
         close.Location = new Point(196, 386);
         close.Click += (s, e) => Close();
         Controls.AddRange(new Control[] { picture, save, close });
@@ -502,20 +502,20 @@ public sealed class ItemQrForm : Form
     {
         using SaveFileDialog dialog = new SaveFileDialog
         {
-            Filter = "PNG image|*.png",
+            Filter = LocaleService.T("dialogs.itemQr.pngFilter", "PNG image|*.png"),
             FileName = "QR_" + _product.Sku + ".png"
         };
         if (dialog.ShowDialog(this) != DialogResult.OK) return;
         try
         {
             _label.Save(dialog.FileName, ImageFormat.Png);
-            MessageBox.Show("Item QR label saved. Print it and scan it at the POS.",
-                "Label Saved", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show(LocaleService.T("dialogs.itemQr.savedMessage", "Item QR label saved. Print it and scan it at the POS."),
+                LocaleService.T("dialogs.itemQr.savedTitle", "Label Saved"), MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
         catch (Exception exception)
         {
-            MessageBox.Show("Could not save the label.\n\n" + exception.Message,
-                "Save Failed", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show(LocaleService.T("dialogs.itemQr.saveFailedMessage", "Could not save the label.") + "\n\n" + exception.Message,
+                LocaleService.T("dialogs.common.saveFailed", "Save Failed"), MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
 }
@@ -524,7 +524,7 @@ public sealed class HelpForm : Form
 {
     public HelpForm()
     {
-        Text = "NexaMart POS - User Guide";
+        Text = LocaleService.T("dialogs.help.title", "NexaMart POS - User Guide");
         ClientSize = new Size(920, 700);
         StartPosition = FormStartPosition.CenterParent;
         FormBorderStyle = FormBorderStyle.Sizable;
@@ -541,7 +541,7 @@ public sealed class HelpForm : Form
         Panel header = new Panel { Dock = DockStyle.Top, Height = 92, BackColor = Theme.PrimaryDark, Padding = new Padding(24, 16, 24, 12) };
         Label title = new Label
         {
-            Text = "User Guide",
+            Text = LocaleService.T("dialogs.help.heading", "User Guide"),
             Font = Theme.Sans(22F, FontStyle.Bold),
             ForeColor = Color.White,
             AutoSize = true,
@@ -549,7 +549,7 @@ public sealed class HelpForm : Form
         };
         Label subtitle = new Label
         {
-            Text = "Quick reference for sign-in, checkout, inventory, reports, and settings.",
+            Text = LocaleService.T("dialogs.help.subtitle", "Quick reference for sign-in, checkout, inventory, reports, and settings."),
             Font = Theme.SmallFont,
             ForeColor = Color.FromArgb(210, 228, 245),
             AutoSize = true,
@@ -582,49 +582,49 @@ public sealed class HelpForm : Form
             stack.Controls.Add(Section(title, items), 0, row++);
         }
 
-        AddSection("Getting started", new[]
+        AddSection(LocaleService.T("dialogs.help.gettingStarted", "Getting started"), new[]
         {
-            ("Sign in", "Use your cashier username and PIN before the workspace opens. Admins can access Reports and approve stock overrides."),
-            ("Default home", "The app opens on New Sale so checkout is ready at the counter. Use the sidebar to move to other screens."),
-            ("Sign out", "Use the Sign out button in the top bar to switch users without closing the app.")
+            (LocaleService.T("dialogs.help.signInLabel", "Sign in"), LocaleService.T("dialogs.help.signInText", "Use your cashier username and PIN before the workspace opens. Admins can access Reports and approve stock overrides.")),
+            (LocaleService.T("dialogs.help.defaultHomeLabel", "Default home"), LocaleService.T("dialogs.help.defaultHomeText", "The app opens on New Sale so checkout is ready at the counter. Use the sidebar to move to other screens.")),
+            (LocaleService.T("dialogs.help.signOutLabel", "Sign out"), LocaleService.T("dialogs.help.signOutText", "Use the Sign out button in the top bar to switch users without closing the app."))
         });
 
-        AddSection("Point of sale", new[]
+        AddSection(LocaleService.T("dialogs.help.pointOfSale", "Point of sale"), new[]
         {
-            ("Scan or search", "Scan a QR/barcode or type a product name/SKU. Add items with Enter or by tapping product tiles."),
-            ("Cart", "Adjust quantities, remove lines, apply discounts, and select a customer before completing payment."),
-            ("Hold / resume", "Park a ticket with Hold Sale and resume it later. Stock is deducted only when the sale is completed."),
-            ("Payments", "Complete sales with single or split tender, including cash/mobile/card/store credit methods configured for the shop.")
+            (LocaleService.T("dialogs.help.scanOrSearchLabel", "Scan or search"), LocaleService.T("dialogs.help.scanOrSearchText", "Scan a QR/barcode or type a product name/SKU. Add items with Enter or by tapping product tiles.")),
+            (LocaleService.T("dialogs.help.cartLabel", "Cart"), LocaleService.T("dialogs.help.cartText", "Adjust quantities, remove lines, apply discounts, and select a customer before completing payment.")),
+            (LocaleService.T("dialogs.help.holdResumeLabel", "Hold / resume"), LocaleService.T("dialogs.help.holdResumeText", "Park a ticket with Hold Sale and resume it later. Stock is deducted only when the sale is completed.")),
+            (LocaleService.T("dialogs.help.paymentsLabel", "Payments"), LocaleService.T("dialogs.help.paymentsText", "Complete sales with single or split tender, including cash/mobile/card/store credit methods configured for the shop."))
         });
 
-        AddSection("Inventory & catalog", new[]
+        AddSection(LocaleService.T("dialogs.help.inventoryCatalog", "Inventory & catalog"), new[]
         {
-            ("Products", "Manage catalogue, categories, pricing, stock levels, and low-stock visibility."),
-            ("Receive stock", "Post supplier deliveries and keep stock movement history clean."),
-            ("Stock count", "Count physical stock and post variances with an audit trail."),
-            ("Promotions", "Create and manage product specials/discount rules.")
+            (LocaleService.T("dialogs.help.productsLabel", "Products"), LocaleService.T("dialogs.help.productsText", "Manage catalogue, categories, pricing, stock levels, and low-stock visibility.")),
+            (LocaleService.T("dialogs.help.receiveStockLabel", "Receive stock"), LocaleService.T("dialogs.help.receiveStockText", "Post supplier deliveries and keep stock movement history clean.")),
+            (LocaleService.T("dialogs.help.stockCountLabel", "Stock count"), LocaleService.T("dialogs.help.stockCountText", "Count physical stock and post variances with an audit trail.")),
+            (LocaleService.T("dialogs.help.promotionsLabel", "Promotions"), LocaleService.T("dialogs.help.promotionsText", "Create and manage product specials/discount rules."))
         });
 
-        AddSection("Customers, sales, and reports", new[]
+        AddSection(LocaleService.T("dialogs.help.customersSalesReports", "Customers, sales, and reports"), new[]
         {
-            ("Customers", "Maintain customer records and review purchase history."),
-            ("Sales history", "Filter completed sales, inspect line items, and reopen receipts."),
-            ("Refunds", "Process refunds from Sales History where permitted; actions are recorded."),
-            ("Report Center", "Run operational reports by date range and export/print where needed. Reports are admin-gated.")
+            (LocaleService.T("dialogs.help.customersLabel", "Customers"), LocaleService.T("dialogs.help.customersText", "Maintain customer records and review purchase history.")),
+            (LocaleService.T("dialogs.help.salesHistoryLabel", "Sales history"), LocaleService.T("dialogs.help.salesHistoryText", "Filter completed sales, inspect line items, and reopen receipts.")),
+            (LocaleService.T("dialogs.help.refundsLabel", "Refunds"), LocaleService.T("dialogs.help.refundsText", "Process refunds from Sales History where permitted; actions are recorded.")),
+            (LocaleService.T("dialogs.help.reportCenterLabel", "Report Center"), LocaleService.T("dialogs.help.reportCenterText", "Run operational reports by date range and export/print where needed. Reports are admin-gated."))
         });
 
-        AddSection("Settings & local data", new[]
+        AddSection(LocaleService.T("dialogs.help.settingsLocalData", "Settings & local data"), new[]
         {
-            ("Settings", "Choose language and country from locale presets, then adjust currency symbol/code as needed."),
-            ("Locales", "Locale presets are loaded from the app's locales/*.json files and saved in local SQLite settings."),
-            ("Data storage", "Data is stored locally in <application folder>\\Data\\nexamart.db. Receipts and labels can be printed or saved.")
+            (LocaleService.T("dialogs.help.settingsLabel", "Settings"), LocaleService.T("dialogs.help.settingsText", "Choose language and country from locale presets, then adjust currency symbol/code as needed.")),
+            (LocaleService.T("dialogs.help.localesLabel", "Locales"), LocaleService.T("dialogs.help.localesText", "Locale presets are loaded from the app's locales/*.json files and saved in local SQLite settings.")),
+            (LocaleService.T("dialogs.help.dataStorageLabel", "Data storage"), LocaleService.T("dialogs.help.dataStorageText", "Data is stored locally in <application folder>\\Data\\nexamart.db. Receipts and labels can be printed or saved."))
         });
 
-        AddSection("Keyboard shortcuts", new[]
+        AddSection(LocaleService.T("dialogs.help.keyboardShortcuts", "Keyboard shortcuts"), new[]
         {
-            ("Navigation", "Ctrl+N New Sale, Ctrl+P Products, Ctrl+R Receive Stock, Ctrl+H Sales History, Ctrl+U Customers, Ctrl+G Reports."),
-            ("Checkout", "F3 focus scan box, F2 complete sale, Delete remove selected cart line."),
-            ("General", "F1 User Guide, Ctrl+S toggle sidebar, Alt+F4 exit.")
+            (LocaleService.T("dialogs.help.navigationLabel", "Navigation"), LocaleService.T("dialogs.help.navigationText", "Ctrl+N New Sale, Ctrl+P Products, Ctrl+R Receive Stock, Ctrl+H Sales History, Ctrl+U Customers, Ctrl+G Reports.")),
+            (LocaleService.T("dialogs.help.checkoutLabel", "Checkout"), LocaleService.T("dialogs.help.checkoutText", "F3 focus scan box, F2 complete sale, Delete remove selected cart line.")),
+            (LocaleService.T("dialogs.help.generalLabel", "General"), LocaleService.T("dialogs.help.generalText", "F1 User Guide, Ctrl+S toggle sidebar, Alt+F4 exit."))
         });
 
         scroll.Controls.Add(stack);

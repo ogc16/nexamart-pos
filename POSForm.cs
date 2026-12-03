@@ -17,7 +17,7 @@ public sealed class POSForm : Form
     private readonly TextBox _scanInput = new TextBox
     {
         Font = Theme.TouchFont,
-        PlaceholderText = "Scan QR / search name or SKU...  (Enter to add)"
+        PlaceholderText = LocaleService.T("pos.scan_placeholder", "Scan QR / search name or SKU...  (Enter to add)")
     };
     private readonly FlowLayoutPanel _categoryStrip = new FlowLayoutPanel
     {
@@ -41,14 +41,14 @@ public sealed class POSForm : Form
     };
     private readonly Label _scanFeedback = new Label
     {
-        Text = "Scanner ready",
+        Text = LocaleService.T("pos.scanner_ready", "Scanner ready"),
         Font = Theme.Sans(9F, FontStyle.Bold),
         ForeColor = Theme.Muted,
         AutoSize = true
     };
     private readonly Label _cartStatus = new Label
     {
-        Text = "Cart is empty",
+        Text = LocaleService.T("pos.cart_empty", "Cart is empty"),
         Font = Theme.TouchFont,
         ForeColor = Theme.Primary,
         AutoSize = true
@@ -57,7 +57,7 @@ public sealed class POSForm : Form
     private readonly ComboBox _customer = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.UiFont };
     private readonly NumericUpDown _discount = new NumericUpDown { Minimum = 0, Maximum = 100000, DecimalPlaces = 2, Font = Theme.UiFont };
     private readonly NumericUpDown _redeemPoints = new NumericUpDown { Minimum = 0, Maximum = 1000000, DecimalPlaces = 0, Font = Theme.UiFont, Width = 100 };
-    private readonly Label _pointsAvail = new Label { Text = "Points: 0", Font = Theme.SmallFont, ForeColor = Theme.Muted, AutoSize = true };
+    private readonly Label _pointsAvail = new Label { Text = LocaleService.T("pos.points_zero", "Points: 0"), Font = Theme.SmallFont, ForeColor = Theme.Muted, AutoSize = true };
     private readonly Label _invoiceLabel = new Label { ForeColor = Color.White, Font = Theme.Sans(13F, FontStyle.Bold), AutoSize = true };
     private readonly Label _subtotalValue = ValueLabel();
     private readonly Label _discountValue = ValueLabel();
@@ -70,7 +70,7 @@ public sealed class POSForm : Form
 
     public POSForm()
     {
-        Text = "Point of Sale - New Transaction";
+        Text = LocaleService.T("pos.form_title", "Point of Sale - New Transaction");
         BackColor = Theme.Background;
         Font = Theme.UiFont;
         KeyPreview = true;
@@ -126,17 +126,17 @@ public sealed class POSForm : Form
             "SELECT COUNT(*) FROM Sales WHERE InvoiceNo LIKE @prefix",
             command => command.Parameters.AddWithValue("@prefix", "INV-" + DateTime.Today.ToString("yyyyMMdd") + "-%")));
         _invoiceLabel.Text = $"INV-{DateTime.Today:yyyyMMdd}-{(todayCount + 1):D3}";
-        Label invoiceCaption = new Label { Text = "INVOICE", ForeColor = Color.FromArgb(190, 218, 238), Font = Theme.SmallFont, Location = new Point(20, 12), AutoSize = true };
+        Label invoiceCaption = new Label { Text = LocaleService.T("pos.invoice", "INVOICE"), ForeColor = Color.FromArgb(190, 218, 238), Font = Theme.SmallFont, Location = new Point(20, 12), AutoSize = true };
         _invoiceLabel.Location = new Point(20, 31);
-        Label cashier = new Label { Text = "Cashier: " + AppSession.CashierName + "   |   " + LocaleService.FormatDate(DateTime.Now) + "   |   F3 scan   F2 pay", ForeColor = Color.FromArgb(205, 228, 245), Font = Theme.UiFont, Location = new Point(430, 38), AutoSize = true };
+        Label cashier = new Label { Text = LocaleService.T("pos.cashier_prefix", "Cashier: ") + AppSession.CashierName + "   |   " + LocaleService.FormatDate(DateTime.Now) + "   |   " + LocaleService.T("pos.scan_pay_shortcuts", "F3 scan   F2 pay"), ForeColor = Color.FromArgb(205, 228, 245), Font = Theme.UiFont, Location = new Point(430, 38), AutoSize = true };
         header.Controls.AddRange(new Control[] { invoiceCaption, _invoiceLabel, cashier });
         Controls.Add(header);
 
         Panel meta = new Panel { Dock = DockStyle.Top, Height = 56, BackColor = Color.White, Padding = new Padding(18, 12, 0, 0) };
-        Label customerLabel = new Label { Text = "Customer", Font = Theme.SmallFont, ForeColor = Theme.Muted, Location = new Point(18, 19), AutoSize = true };
+        Label customerLabel = new Label { Text = LocaleService.T("pos.customer", "Customer"), Font = Theme.SmallFont, ForeColor = Theme.Muted, Location = new Point(18, 19), AutoSize = true };
         _customer.Location = new Point(82, 13);
         _customer.Size = new Size(230, 30);
-        Label vat = new Label { Text = LocaleService.TaxLabel + " applied to taxable amount", Font = Theme.SmallFont, ForeColor = Theme.Muted, Location = new Point(590, 19), AutoSize = true };
+        Label vat = new Label { Text = LocaleService.TaxLabel + LocaleService.T("pos.applied_to_taxable_amount", " applied to taxable amount"), Font = Theme.SmallFont, ForeColor = Theme.Muted, Location = new Point(590, 19), AutoSize = true };
         meta.Controls.AddRange(new Control[] { customerLabel, _customer, vat });
         Controls.Add(meta);
 
@@ -173,10 +173,10 @@ public sealed class POSForm : Form
                 LoadProducts();
         };
         _scanFeedback.Location = new Point(14, 49);
-        Button decodeImage = Theme.ActionButton("Scan Image", "search");
+        Button decodeImage = Theme.ActionButton(LocaleService.T("pos.scan_image", "Scan Image"), "search");
         decodeImage.Location = new Point(322, 11);
         decodeImage.Click += (s, e) => ScanFromImage();
-        Button itemQr = Theme.ActionButton("Item QR", "product");
+        Button itemQr = Theme.ActionButton(LocaleService.T("pos.item_qr", "Item QR"), "product");
         itemQr.Location = new Point(450, 11);
         itemQr.Click += (s, e) => ShowItemQr();
         findPanel.Controls.AddRange(new Control[] { _scanInput, _scanFeedback, decodeImage, itemQr });
@@ -188,15 +188,15 @@ public sealed class POSForm : Form
         _products.Dock = DockStyle.Fill;
         _products.BackColor = Color.White;
         _products.Font = Theme.Sans(10F);
-        _products.Columns.Add("Product", 220);
-        _products.Columns.Add("Price", 90, HorizontalAlignment.Right);
-        _products.Columns.Add("Stock", 60, HorizontalAlignment.Right);
-        _products.Columns.Add("Category", 150);
+        _products.Columns.Add(LocaleService.T("pos.product", "Product"), 220);
+        _products.Columns.Add(LocaleService.T("pos.price", "Price"), 90, HorizontalAlignment.Right);
+        _products.Columns.Add(LocaleService.T("pos.stock", "Stock"), 60, HorizontalAlignment.Right);
+        _products.Columns.Add(LocaleService.T("pos.category", "Category"), 150);
         // Single click on a product row adds it straight to the cart for checkout.
         _products.Click += (s, e) => AddSelectedProduct();
         split.Panel1.Controls.Add(_products);
 
-        Button addButton = Theme.ActionButton("Add selected product to cart", "add", true);
+        Button addButton = Theme.ActionButton(LocaleService.T("pos.add_selected_to_cart", "Add selected product to cart"), "add", true);
         addButton.Dock = DockStyle.Bottom;
         addButton.Height = 48;
         addButton.Font = Theme.TouchFont;
@@ -213,7 +213,7 @@ public sealed class POSForm : Form
         };
         Label cartTitle = new Label
         {
-            Text = "CURRENT SALE",
+            Text = LocaleService.T("pos.current_sale", "CURRENT SALE"),
             Font = Theme.TouchFont,
             ForeColor = Theme.Primary,
             Location = new Point(14, 11),
@@ -229,10 +229,10 @@ public sealed class POSForm : Form
         _cartGrid.Font = Theme.Sans(10F);
         _cartGrid.RowTemplate.Height = 36;
         _cartGrid.ColumnHeadersHeight = 36;
-        _cartGrid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Product", Width = 190, ReadOnly = true });
-        _cartGrid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Qty", Width = 50, ReadOnly = false });
-        _cartGrid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Price", Width = 90, ReadOnly = true, DefaultCellStyle = new DataGridViewCellStyle { Alignment = DataGridViewContentAlignment.MiddleRight } });
-        _cartGrid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Total", Width = 100, ReadOnly = true, DefaultCellStyle = new DataGridViewCellStyle { Alignment = DataGridViewContentAlignment.MiddleRight } });
+        _cartGrid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = LocaleService.T("pos.product", "Product"), Width = 190, ReadOnly = true });
+        _cartGrid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = LocaleService.T("pos.qty", "Qty"), Width = 50, ReadOnly = false });
+        _cartGrid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = LocaleService.T("pos.price", "Price"), Width = 90, ReadOnly = true, DefaultCellStyle = new DataGridViewCellStyle { Alignment = DataGridViewContentAlignment.MiddleRight } });
+        _cartGrid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = LocaleService.T("pos.total", "Total"), Width = 100, ReadOnly = true, DefaultCellStyle = new DataGridViewCellStyle { Alignment = DataGridViewContentAlignment.MiddleRight } });
 
         DataGridViewButtonColumn minus = new DataGridViewButtonColumn
         {
@@ -262,15 +262,15 @@ public sealed class POSForm : Form
         split.Panel2.Controls.Add(_cartGrid);
 
         Panel totals = new Panel { Dock = DockStyle.Bottom, Height = 210, BackColor = Color.White, Padding = new Padding(16, 10, 16, 8) };
-        AddTotalRow(totals, "Subtotal", _subtotalValue, 6);
-        AddTotalRow(totals, "Discount", _discountValue, 26);
-        AddTotalRow(totals, "Tax", _taxValue, 46);
-        AddTotalRow(totals, "Deposit", _depositValue, 66);
-        Label discountLabel = new Label { Text = "Discount (KSh)", Font = Theme.SmallFont, ForeColor = Theme.Muted, Location = new Point(250, 24), AutoSize = true };
+        AddTotalRow(totals, LocaleService.T("pos.subtotal", "Subtotal"), _subtotalValue, 6);
+        AddTotalRow(totals, LocaleService.T("pos.discount", "Discount"), _discountValue, 26);
+        AddTotalRow(totals, LocaleService.T("pos.tax", "Tax"), _taxValue, 46);
+        AddTotalRow(totals, LocaleService.T("pos.deposit", "Deposit"), _depositValue, 66);
+        Label discountLabel = new Label { Text = LocaleService.T("pos.discount_ksh", "Discount (KSh)"), Font = Theme.SmallFont, ForeColor = Theme.Muted, Location = new Point(250, 24), AutoSize = true };
         _discount.Location = new Point(340, 20);
         _discount.Size = new Size(100, 28);
         _discount.ValueChanged += (s, e) => RefreshCart();
-        Label redeemLabel = new Label { Text = "Redeem Pts", Font = Theme.SmallFont, ForeColor = Theme.Muted, Location = new Point(250, 54), AutoSize = true };
+        Label redeemLabel = new Label { Text = LocaleService.T("pos.redeem_pts", "Redeem Pts"), Font = Theme.SmallFont, ForeColor = Theme.Muted, Location = new Point(250, 54), AutoSize = true };
         _redeemPoints.Location = new Point(340, 50); _redeemPoints.Size = new Size(100, 28);
         _redeemPoints.ValueChanged += (s, e) => RefreshCart();
         _pointsAvail.Location = new Point(250, 76);
@@ -283,7 +283,7 @@ public sealed class POSForm : Form
         };
         Label totalLabel = new Label
         {
-            Text = "TOTAL TO PAY",
+            Text = LocaleService.T("pos.total_to_pay", "TOTAL TO PAY"),
             Font = Theme.SmallFont,
             ForeColor = Theme.Success,
             Location = new Point(14, 8),
@@ -296,17 +296,17 @@ public sealed class POSForm : Form
         split.Panel2.Controls.Add(totals);
 
         Panel buttons = new Panel { Dock = DockStyle.Bottom, Height = 188, BackColor = Color.White, Padding = new Padding(14, 8, 14, 8) };
-        Button hold = Theme.ActionButton("Hold Sale", "save"); hold.Location = new Point(14, 8); hold.Click += (s, e) => HoldCurrentSale();
-        Button held = Theme.ActionButton("Held Sales", "restock"); held.Location = new Point(154, 8); held.Click += (s, e) => OpenHeldSales();
-        Button clear = Theme.ActionButton("Clear", "restock"); clear.Location = new Point(294, 8); clear.Click += (s, e) => { _cart.Clear(); RefreshCart(); SetScanFeedback("Cart cleared", Theme.Muted); };
-        Button remove = Theme.ActionButton("Remove", "delete"); remove.Location = new Point(434, 8); remove.Click += (s, e) => RemoveSelected();
+        Button hold = Theme.ActionButton(LocaleService.T("pos.hold_sale", "Hold Sale"), "save"); hold.Location = new Point(14, 8); hold.Click += (s, e) => HoldCurrentSale();
+        Button held = Theme.ActionButton(LocaleService.T("pos.held_sales", "Held Sales"), "restock"); held.Location = new Point(154, 8); held.Click += (s, e) => OpenHeldSales();
+        Button clear = Theme.ActionButton(LocaleService.T("pos.clear", "Clear"), "restock"); clear.Location = new Point(294, 8); clear.Click += (s, e) => { _cart.Clear(); RefreshCart(); SetScanFeedback(LocaleService.T("pos.cart_cleared", "Cart cleared"), Theme.Muted); };
+        Button remove = Theme.ActionButton(LocaleService.T("pos.remove", "Remove"), "delete"); remove.Location = new Point(434, 8); remove.Click += (s, e) => RemoveSelected();
 
-        Button cash = Theme.ActionButton("Cash (F4)", "sale"); cash.Location = new Point(14, 52); cash.Size = new Size(100, 36); cash.AutoSize = false; cash.Click += (s, e) => CompleteSaleWith("Cash", true);
-        Button card = Theme.ActionButton("Card", "sale"); card.Location = new Point(120, 52); card.Size = new Size(90, 36); card.AutoSize = false; card.Click += (s, e) => CompleteSaleWith("Card", false);
-        Button mobile = Theme.ActionButton("Mobile", "sale"); mobile.Location = new Point(216, 52); mobile.Size = new Size(90, 36); mobile.AutoSize = false; mobile.Click += (s, e) => CompleteSaleWith("Mobile Money", false);
-        Button ebt = Theme.ActionButton("EBT/SNAP", "sale"); ebt.Location = new Point(312, 52); ebt.Size = new Size(100, 36); ebt.AutoSize = false; ebt.Click += (s, e) => CompleteSaleWith("EBT/SNAP", false);
+        Button cash = Theme.ActionButton(LocaleService.T("pos.cash_f4", "Cash (F4)"), "sale"); cash.Location = new Point(14, 52); cash.Size = new Size(100, 36); cash.AutoSize = false; cash.Click += (s, e) => CompleteSaleWith("Cash", true);
+        Button card = Theme.ActionButton(LocaleService.T("pos.card", "Card"), "sale"); card.Location = new Point(120, 52); card.Size = new Size(90, 36); card.AutoSize = false; card.Click += (s, e) => CompleteSaleWith("Card", false);
+        Button mobile = Theme.ActionButton(LocaleService.T("pos.mobile", "Mobile"), "sale"); mobile.Location = new Point(216, 52); mobile.Size = new Size(90, 36); mobile.AutoSize = false; mobile.Click += (s, e) => CompleteSaleWith("Mobile Money", false);
+        Button ebt = Theme.ActionButton(LocaleService.T("pos.ebt_snap", "EBT/SNAP"), "sale"); ebt.Location = new Point(312, 52); ebt.Size = new Size(100, 36); ebt.AutoSize = false; ebt.Click += (s, e) => CompleteSaleWith("EBT/SNAP", false);
 
-        Button complete = Theme.PayButton("COMPLETE SALE  (F2)");
+        Button complete = Theme.PayButton(LocaleService.T("pos.complete_sale_f2", "COMPLETE SALE  (F2)"));
         complete.Location = new Point(14, 96);
         complete.Size = new Size(520, 56);
         complete.AutoSize = false;
@@ -346,17 +346,17 @@ public sealed class POSForm : Form
                 object val = Database.Scalar("SELECT Points FROM LoyaltyCards WHERE CustomerId=@id LIMIT 1", cmd => cmd.Parameters.AddWithValue("@id", c.Id));
                 points = val == null || val == DBNull.Value ? 0 : Convert.ToInt32(val);
             }
-            _pointsAvail.Text = "Points: " + points + " (value " + LocaleService.Money(points * (LocaleService.LoyaltyPointValue > 0 ? LocaleService.LoyaltyPointValue : 1m)) + ")";
+            _pointsAvail.Text = LocaleService.T("pos.points_prefix", "Points: ") + points + LocaleService.T("pos.points_value_prefix", " (value ") + LocaleService.Money(points * (LocaleService.LoyaltyPointValue > 0 ? LocaleService.LoyaltyPointValue : 1m)) + ")";
             _redeemPoints.Maximum = Math.Max(0, points);
             if (_redeemPoints.Value > points) _redeemPoints.Value = points;
         }
-        catch { _pointsAvail.Text = "Points: 0"; }
+        catch { _pointsAvail.Text = LocaleService.T("pos.points_zero", "Points: 0"); }
     }
 
     private void LoadCategories()
     {
         _categoryStrip.Controls.Clear();
-        Button all = Theme.ChipButton("All items", _categoryFilter == 0);
+        Button all = Theme.ChipButton(LocaleService.T("pos.all_items", "All items"), _categoryFilter == 0);
         all.Click += (s, e) => SelectCategory(0);
         _categoryStrip.Controls.Add(all);
         foreach (Category category in Database.GetCategories())
@@ -405,7 +405,7 @@ public sealed class POSForm : Form
             if (product.StockLevel == 0)
             {
                 item.ForeColor = Theme.Danger;
-                item.SubItems[2].Text = "OUT";
+                item.SubItems[2].Text = LocaleService.T("pos.out", "OUT");
             }
             _products.Items.Add(item);
         }
@@ -415,7 +415,7 @@ public sealed class POSForm : Form
     {
         if (_products.SelectedItems.Count == 0)
         {
-            MessageBox.Show("Choose a product from the list first.", "Point of Sale", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show(LocaleService.T("pos.choose_product_first", "Choose a product from the list first."), LocaleService.T("pos.point_of_sale", "Point of Sale"), MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
         }
         AddProductToCart((Product)_products.SelectedItems[0].Tag);
@@ -425,13 +425,13 @@ public sealed class POSForm : Form
     {
         if (product == null)
         {
-            SetScanFeedback("Unknown product.", Theme.Danger);
+            SetScanFeedback(LocaleService.T("pos.unknown_product", "Unknown product."), Theme.Danger);
             return;
         }
         if (product.StockLevel <= 0)
         {
-            MessageBox.Show(product.Name + " is out of stock.", "Point of Sale", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            SetScanFeedback(product.Name + " is out of stock.", Theme.Danger);
+            MessageBox.Show(product.Name + LocaleService.T("pos.is_out_of_stock", " is out of stock."), LocaleService.T("pos.point_of_sale", "Point of Sale"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            SetScanFeedback(product.Name + LocaleService.T("pos.is_out_of_stock", " is out of stock."), Theme.Danger);
             return;
         }
 
@@ -459,12 +459,12 @@ public sealed class POSForm : Form
         }
         else
         {
-            MessageBox.Show("No more stock available for " + product.Name + ".", "Point of Sale", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            SetScanFeedback("Stock limit reached for " + product.Name + ".", Theme.Danger);
+            MessageBox.Show(LocaleService.T("pos.no_more_stock_for_prefix", "No more stock available for ") + product.Name + ".", LocaleService.T("pos.point_of_sale", "Point of Sale"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            SetScanFeedback(LocaleService.T("pos.stock_limit_reached_for_prefix", "Stock limit reached for ") + product.Name + ".", Theme.Danger);
             return;
         }
         RefreshCart();
-        SetScanFeedback("Added " + product.Name, Theme.Success);
+        SetScanFeedback(LocaleService.T("pos.added_prefix", "Added ") + product.Name, Theme.Success);
     }
 
     private void SetScanFeedback(string message, Color colour)
@@ -478,7 +478,7 @@ public sealed class POSForm : Form
         string raw = payload.Trim();
         if (string.IsNullOrWhiteSpace(raw))
         {
-            SetScanFeedback("Scan was empty.", Theme.Danger);
+            SetScanFeedback(LocaleService.T("pos.scan_empty", "Scan was empty."), Theme.Danger);
             return;
         }
 
@@ -500,14 +500,14 @@ public sealed class POSForm : Form
                 _searchTerm = term;
                 LoadCategories();
                 LoadProducts();
-                SetScanFeedback(matches.Count + " matches shown - choose one below.", Theme.Primary);
+                SetScanFeedback(matches.Count + LocaleService.T("pos.matches_shown_choose_below", " matches shown - choose one below."), Theme.Primary);
                 return;
             }
         }
 
         if (product == null)
         {
-            SetScanFeedback("No product found for " + raw + ".", Theme.Danger);
+            SetScanFeedback(LocaleService.T("pos.no_product_found_for_prefix", "No product found for ") + raw + ".", Theme.Danger);
             _scanInput.Clear();
             _scanInput.Focus();
             return;
@@ -522,8 +522,8 @@ public sealed class POSForm : Form
     {
         using OpenFileDialog dialog = new OpenFileDialog
         {
-            Title = "Open QR code image",
-            Filter = "QR image|*.png;*.jpg;*.jpeg;*.bmp;*.gif"
+            Title = LocaleService.T("pos.open_qr_image_title", "Open QR code image"),
+            Filter = LocaleService.T("pos.qr_image_filter", "QR image") + "|*.png;*.jpg;*.jpeg;*.bmp;*.gif"
         };
         if (dialog.ShowDialog(this) != DialogResult.OK) return;
 
@@ -533,15 +533,15 @@ public sealed class POSForm : Form
             string payload = QrService.Decode(image);
             if (string.IsNullOrWhiteSpace(payload))
             {
-                SetScanFeedback("No QR code found in that image.", Theme.Danger);
+                SetScanFeedback(LocaleService.T("pos.no_qr_in_image", "No QR code found in that image."), Theme.Danger);
                 return;
             }
             ProcessScan(payload);
         }
         catch (Exception exception)
         {
-            MessageBox.Show("Could not read that image.\n\n" + exception.Message,
-                "QR Decode Failed", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show(LocaleService.T("pos.could_not_read_image", "Could not read that image.\n\n") + exception.Message,
+                LocaleService.T("pos.qr_decode_failed", "QR Decode Failed"), MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
 
@@ -549,8 +549,8 @@ public sealed class POSForm : Form
     {
         if (_products.SelectedItems.Count == 0)
         {
-            MessageBox.Show("Choose a product first to generate its QR label.",
-                "Item QR", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show(LocaleService.T("pos.choose_product_for_qr", "Choose a product first to generate its QR label."),
+                LocaleService.T("pos.item_qr", "Item QR"), MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
         }
         new ItemQrForm((Product)_products.SelectedItems[0].Tag).ShowDialog(this);
@@ -571,7 +571,7 @@ public sealed class POSForm : Form
 
         if (!int.TryParse(_cartGrid.Rows[e.RowIndex].Cells[1].Value?.ToString(), out int quantity) || quantity < 1)
         {
-            MessageBox.Show("Quantity must be a whole number of at least 1.", "Invalid quantity", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            MessageBox.Show(LocaleService.T("pos.quantity_must_be_whole", "Quantity must be a whole number of at least 1."), LocaleService.T("pos.invalid_quantity", "Invalid quantity"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
             RefreshCart();
             return;
         }
@@ -579,7 +579,7 @@ public sealed class POSForm : Form
         Product product = Database.GetProducts().FirstOrDefault(p => p.Id == _cart[e.RowIndex].ProductId);
         if (product != null && quantity > product.StockLevel)
         {
-            MessageBox.Show($"Only {product.StockLevel} unit(s) of {product.Name} remain.", "Insufficient stock", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            MessageBox.Show(LocaleService.T("pos.only_prefix", "Only ") + product.StockLevel + LocaleService.T("pos.units_of", " unit(s) of ") + product.Name + LocaleService.T("pos.remain_suffix", " remain."), LocaleService.T("pos.insufficient_stock", "Insufficient stock"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
             RefreshCart();
             return;
         }
@@ -602,14 +602,14 @@ public sealed class POSForm : Form
         if (next < 1)
         {
             _cart.RemoveAt(row);
-            SetScanFeedback("Removed " + line.ProductName, Theme.Muted);
+            SetScanFeedback(LocaleService.T("pos.removed_prefix", "Removed ") + line.ProductName, Theme.Muted);
         }
         else
         {
             Product product = Database.GetProducts().FirstOrDefault(p => p.Id == line.ProductId);
             if (product != null && next > product.StockLevel)
             {
-                SetScanFeedback("Only " + product.StockLevel + " left in stock", Theme.Danger);
+                SetScanFeedback(LocaleService.T("pos.only_prefix", "Only ") + product.StockLevel + LocaleService.T("pos.left_in_stock", " left in stock"), Theme.Danger);
                 return;
             }
             line.Quantity = next;
@@ -640,7 +640,7 @@ public sealed class POSForm : Form
         _totalValue.Text = Theme.Money(totals.Total);
 
         int units = _cart.Sum(line => line.Quantity);
-        _cartStatus.Text = units == 0 ? "Cart is empty" : units + " item(s) in cart";
+        _cartStatus.Text = units == 0 ? LocaleService.T("pos.cart_empty", "Cart is empty") : units + LocaleService.T("pos.items_in_cart", " item(s) in cart");
         _cartStatus.ForeColor = units == 0 ? Theme.Muted : Theme.Primary;
     }
 
@@ -650,12 +650,12 @@ public sealed class POSForm : Form
     {
         if (_cart.Count == 0)
         {
-            MessageBox.Show("Add at least one item to the cart.", "Point of Sale", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show(LocaleService.T("pos.add_at_least_one_item", "Add at least one item to the cart."), LocaleService.T("pos.point_of_sale", "Point of Sale"), MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
         }
         if (_customer.SelectedItem == null)
         {
-            MessageBox.Show("Choose a customer.", "Point of Sale", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show(LocaleService.T("pos.choose_customer", "Choose a customer."), LocaleService.T("pos.point_of_sale", "Point of Sale"), MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
         }
 
@@ -674,8 +674,8 @@ public sealed class POSForm : Form
             {
                 int minAge = restricted.MinAge > 0 ? restricted.MinAge : 21;
                 DialogResult verify = MessageBox.Show(
-                    "Age verification required for: " + restricted.ProductName + "\nMinimum age: " + minAge + "+\n\nHas the customer's age been verified?",
-                    "Age Verification",
+                    LocaleService.T("pos.age_verification_required_for", "Age verification required for: ") + restricted.ProductName + LocaleService.T("pos.minimum_age_prefix", "\nMinimum age: ") + minAge + LocaleService.T("pos.age_verified_confirm_suffix", "+\n\nHas the customer's age been verified?"),
+                    LocaleService.T("pos.age_verification", "Age Verification"),
                     MessageBoxButtons.YesNo,
                     MessageBoxIcon.Warning);
                 if (verify != DialogResult.Yes) return;
@@ -706,19 +706,19 @@ public sealed class POSForm : Form
             RefreshCart();
             LoadProducts();
             LoadQuickItems();
-            SetScanFeedback("Sale saved - ready for the next customer", Theme.Success);
+            SetScanFeedback(LocaleService.T("pos.sale_saved_ready", "Sale saved - ready for the next customer"), Theme.Success);
             _scanInput.Focus();
 
-            MessageBox.Show("Sale completed successfully.\nInvoice: " + completion.InvoiceNo + "\nTotal: " + Theme.Money(completion.Total) + "\nChange due: " + Theme.Money(completion.ChangeDue) + "\nLoyalty points earned: " + completion.PointsEarned,
-                "Transaction Saved", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show(LocaleService.T("pos.sale_completed_success", "Sale completed successfully.\nInvoice: ") + completion.InvoiceNo + LocaleService.T("pos.total_prefix", "\nTotal: ") + Theme.Money(completion.Total) + LocaleService.T("pos.change_due_prefix", "\nChange due: ") + Theme.Money(completion.ChangeDue) + LocaleService.T("pos.loyalty_points_earned_prefix", "\nLoyalty points earned: ") + completion.PointsEarned,
+                LocaleService.T("pos.transaction_saved", "Transaction Saved"), MessageBoxButtons.OK, MessageBoxIcon.Information);
 
             new ReceiptForm(completion.InvoiceNo).ShowDialog(this);
         }
         catch (Exception exception)
         {
             Program.LogException(exception);
-            MessageBox.Show("The sale could not be completed and no further action was taken.\n\n" + exception.ToString(),
-                "Transaction Failed", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show(LocaleService.T("pos.sale_not_completed", "The sale could not be completed and no further action was taken.\n\n") + exception.ToString(),
+                LocaleService.T("pos.transaction_failed", "Transaction Failed"), MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
 
@@ -745,14 +745,14 @@ public sealed class POSForm : Form
         RefreshCart();
         Product sample = Database.GetProducts().FirstOrDefault();
         if (sample != null) _scanInput.Text = QrService.ItemPayload(sample);
-        SetScanFeedback("Scanner ready - try From Image or press Enter", Theme.Muted);
+        SetScanFeedback(LocaleService.T("pos.scanner_ready_try_image", "Scanner ready - try From Image or press Enter"), Theme.Muted);
     }
 
     private void HoldCurrentSale()
     {
         if (_cart.Count == 0)
         {
-            MessageBox.Show("Add at least one item to the cart before holding a sale.", "Hold Sale", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show(LocaleService.T("pos.add_item_before_hold", "Add at least one item to the cart before holding a sale."), LocaleService.T("pos.hold_sale", "Hold Sale"), MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
         }
 
@@ -765,7 +765,7 @@ public sealed class POSForm : Form
         _cart.Clear();
         _discount.Value = 0;
         RefreshCart();
-        SetScanFeedback("Sale held - " + held.Reference, Theme.Success);
+        SetScanFeedback(LocaleService.T("pos.sale_held_prefix", "Sale held - ") + held.Reference, Theme.Success);
     }
 
     private void OpenHeldSales()
@@ -811,6 +811,6 @@ public sealed class POSForm : Form
         }
 
         RefreshCart();
-        SetScanFeedback("Held sale resumed - " + resume.Reference, Theme.Success);
+        SetScanFeedback(LocaleService.T("pos.held_sale_resumed_prefix", "Held sale resumed - ") + resume.Reference, Theme.Success);
     }
 }

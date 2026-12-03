@@ -31,8 +31,8 @@ internal static class Program
         {
             LogException(exception);
             MessageBox.Show(
-                "The database could not be initialised:\n\n" + exception.Message,
-                "NexaMart POS - Startup Error",
+                LocaleService.T("program.db_init_error", "The database could not be initialised:\n\n") + exception.Message,
+                LocaleService.T("program.startup_error_title", "NexaMart POS - Startup Error"),
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Error);
             return;
@@ -114,8 +114,8 @@ internal static class Program
         try
         {
             MessageBox.Show(
-                "An unexpected error occurred in NexaMart POS.\n\n" + exception,
-                "NexaMart POS - Unexpected Error",
+                LocaleService.T("program.unexpected_error", "An unexpected error occurred in NexaMart POS.\n\n") + exception,
+                LocaleService.T("program.unexpected_error_title", "NexaMart POS - Unexpected Error"),
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Error);
         }

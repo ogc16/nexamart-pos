@@ -8,7 +8,7 @@ public sealed class AgreementForm : Form
 {
     public AgreementForm()
     {
-        Text = "NexaMart POS - Terms and Agreements";
+        Text = LocaleService.T("agreement.title", "NexaMart POS - Terms and Agreements");
         StartPosition = FormStartPosition.CenterScreen;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
@@ -27,7 +27,7 @@ public sealed class AgreementForm : Form
         Panel header = new Panel { Dock = DockStyle.Top, Height = 96, BackColor = Theme.PrimaryDark, Padding = new Padding(24, 18, 24, 12) };
         Label title = new Label
         {
-            Text = "Terms and Agreements",
+            Text = LocaleService.T("agreement.heading", "Terms and Agreements"),
             Font = Theme.Sans(22F, FontStyle.Bold),
             ForeColor = Color.White,
             AutoSize = true,
@@ -35,7 +35,7 @@ public sealed class AgreementForm : Form
         };
         Label subtitle = new Label
         {
-            Text = "Please review and accept before using NexaMart POS on this installation.",
+            Text = LocaleService.T("agreement.subtitle", "Please review and accept before using NexaMart POS on this installation."),
             Font = Theme.SmallFont,
             ForeColor = Color.FromArgb(210, 228, 245),
             AutoSize = true,
@@ -64,7 +64,7 @@ public sealed class AgreementForm : Form
             BackColor = Color.White,
             ForeColor = Theme.Ink,
             Font = Theme.Sans(10F),
-            Text = TermsText,
+            Text = LocaleService.T("agreement.body", TermsText),
             Margin = Padding.Empty
         };
 
@@ -72,7 +72,7 @@ public sealed class AgreementForm : Form
         {
             Dock = DockStyle.Bottom,
             Height = 34,
-            Text = "By selecting Accept, you confirm that you are authorized to use this POS installation and agree to these terms.",
+            Text = LocaleService.T("agreement.note", "By selecting Accept, you confirm that you are authorized to use this POS installation and agree to these terms."),
             Font = Theme.SmallFont,
             ForeColor = Theme.Muted,
             TextAlign = ContentAlignment.MiddleLeft,
@@ -90,13 +90,13 @@ public sealed class AgreementForm : Form
     {
         Panel footer = new Panel { Dock = DockStyle.Bottom, Height = 72, BackColor = Theme.Paper, Padding = new Padding(20, 14, 20, 14) };
 
-        Button decline = Theme.ActionButton("Decline", "delete", false);
+        Button decline = Theme.ActionButton(LocaleService.T("agreement.decline", "Decline"), "delete", false);
         decline.AutoSize = false;
         decline.Size = new Size(130, 42);
         decline.Dock = DockStyle.Right;
         decline.Click += (s, e) => { DialogResult = DialogResult.Cancel; Close(); };
 
-        Button accept = Theme.ActionButton("Accept & Continue", "save", true);
+        Button accept = Theme.ActionButton(LocaleService.T("agreement.accept", "Accept & Continue"), "save", true);
         accept.AutoSize = false;
         accept.Size = new Size(190, 42);
         accept.Dock = DockStyle.Right;

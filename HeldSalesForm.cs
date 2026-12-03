@@ -15,7 +15,7 @@ public sealed class HeldSalesForm : Form
 
     public HeldSalesForm()
     {
-        Text = "Held Sales";
+        Text = LocaleService.T("held.title", "Held Sales");
         BackColor = Theme.Background;
         Font = Theme.UiFont;
         ClientSize = new Size(720, 420);
@@ -37,25 +37,25 @@ public sealed class HeldSalesForm : Form
         _grid.AllowUserToDeleteRows = false;
         _grid.RowTemplate.Height = 38;
         _grid.ColumnHeadersHeight = 34;
-        _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Held", Width = 130 });
-        _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Customer", Width = 140 });
-        _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Cashier", Width = 110 });
-        _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Items", Width = 70 });
-        _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Total", Width = 110, DefaultCellStyle = new DataGridViewCellStyle { Alignment = DataGridViewContentAlignment.MiddleRight } });
-        _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Held At", Width = 140 });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Held", HeaderText = LocaleService.T("held.column.held", "Held"), Width = 130 });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = LocaleService.T("held.column.customer", "Customer"), Width = 140 });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = LocaleService.T("held.column.cashier", "Cashier"), Width = 110 });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = LocaleService.T("held.column.items", "Items"), Width = 70 });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = LocaleService.T("held.column.total", "Total"), Width = 110, DefaultCellStyle = new DataGridViewCellStyle { Alignment = DataGridViewContentAlignment.MiddleRight } });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = LocaleService.T("held.column.heldAt", "Held At"), Width = 140 });
         Controls.Add(_grid);
 
-        _footer = Theme.Caption("No held sales");
+        _footer = Theme.Caption(LocaleService.T("held.footer.noHeldSales", "No held sales"));
         _footer.Dock = DockStyle.Bottom;
         _footer.Height = 30;
         _footer.TextAlign = ContentAlignment.MiddleLeft;
         Controls.Add(_footer);
 
-        Button resume = Theme.ActionButton("Resume Held Sale", "add", true);
+        Button resume = Theme.ActionButton(LocaleService.T("held.action.resume", "Resume Held Sale"), "add", true);
         resume.Location = new Point(14, 8);
         resume.Click += ResumeSelected;
 
-        Button delete = Theme.ActionButton("Delete", "delete");
+        Button delete = Theme.ActionButton(LocaleService.T("held.action.delete", "Delete"), "delete");
         delete.Location = new Point(300, 8);
         delete.Click += DeleteSelected;
 
@@ -75,11 +75,11 @@ public sealed class HeldSalesForm : Form
                 sale.Reference,
                 sale.CustomerName,
                 sale.Cashier,
-                sale.ItemCount + " line(s)",
+                string.Format(LocaleService.T("held.lines", "{0} line(s)"), sale.ItemCount),
                 Theme.Money(sale.Total),
                 LocaleService.FormatDateTime(sale.HeldAt));
         }
-        _footer.Text = held.Count + " held sale(s) - stock is reserved when the sale is completed";
+        _footer.Text = string.Format(LocaleService.T("held.footer.summary", "{0} held sale(s) - stock is reserved when the sale is completed"), held.Count);
     }
 
     private void ResumeSelected(object sender, EventArgs e)
