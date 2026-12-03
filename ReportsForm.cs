@@ -17,6 +17,11 @@ public sealed class ReportsForm : Form
     private readonly DateTimePicker _from = new DateTimePicker { Font = Theme.UiFont, Format = DateTimePickerFormat.Custom, CustomFormat = "dd MMM yyyy", Width = 130 };
     private readonly DateTimePicker _to = new DateTimePicker { Font = Theme.UiFont, Format = DateTimePickerFormat.Custom, CustomFormat = "dd MMM yyyy", Width = 130 };
     private readonly Label _status = new Label { Dock = DockStyle.Fill, Font = Theme.SmallFont, ForeColor = Theme.Muted, TextAlign = ContentAlignment.MiddleLeft };
+    private readonly Label _reportsLbl = Stat("0", "Reports");
+    private readonly Label _rowsLbl = Stat("0", "Rows");
+    private readonly Label _periodLbl = Stat("This month", "Period");
+    private SplitContainer _split;
+    private int _pendingSplit = 340;
     private DataTable _reportTable = new DataTable();
     private string _reportName = "Report";
     private int _printRowIndex;
@@ -35,74 +40,139 @@ public sealed class ReportsForm : Form
 
     private void BuildInterface()
     {
-        TableLayoutPanel root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, BackColor = Theme.Background, Margin = Padding.Empty, Padding = new Padding(16, 12, 16, 0) };
-        root.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 290));
-        root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        root.Controls.Add(BuildNav(), 0, 0);
-        root.Controls.Add(BuildWorkspace(), 1, 0);
+        TableLayoutPanel root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 4, BackColor = Theme.Background, Margin = Padding.Empty };
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 88));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 76));
+        root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 34));
+        root.Controls.Add(BuildStats(), 0, 0);
+        root.Controls.Add(BuildToolbar(), 0, 1);
+        root.Controls.Add(BuildBody(), 0, 2);
+        root.Controls.Add(BuildFooter(), 0, 3);
         Controls.Add(root);
+    }
+
+    private static Label Stat(string value, string caption) => new Label { Text = value, Tag = caption, Font = Theme.Sans(16F, FontStyle.Bold), ForeColor = Theme.Ink, AutoSize = true };
+
+    private static Panel StatCard(Label value, string caption, Color accent)
+    {
+        Panel card = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Margin = new Padding(0, 0, 10, 0), Padding = new Padding(12, 8, 12, 8) };
+        TableLayoutPanel layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 2, Margin = Padding.Empty };
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 10));
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 20));
+        Panel bar = new Panel { Dock = DockStyle.Fill, BackColor = accent, Margin = new Padding(0, 2, 8, 2) };
+        Label cap = new Label { Text = caption, Dock = DockStyle.Fill, Font = Theme.SmallFont, ForeColor = Theme.Muted, TextAlign = ContentAlignment.TopLeft, Margin = Padding.Empty };
+        value.Dock = DockStyle.Fill; value.AutoSize = false; value.TextAlign = ContentAlignment.BottomLeft; value.Margin = Padding.Empty;
+        layout.SetRowSpan(bar, 2);
+        layout.Controls.Add(bar, 0, 0);
+        layout.Controls.Add(value, 1, 0);
+        layout.Controls.Add(cap, 1, 1);
+        card.Controls.Add(layout);
+        return card;
+    }
+
+    private Control BuildStats()
+    {
+        _periodLbl.Font = Theme.Sans(12F, FontStyle.Bold);
+        TableLayoutPanel panel = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 1, Padding = new Padding(16, 12, 16, 0), Margin = Padding.Empty };
+        panel.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 24f));
+        panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 24f));
+        panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 52f));
+        panel.Controls.Add(StatCard(_reportsLbl, "Reports", Theme.Primary), 0, 0);
+        panel.Controls.Add(StatCard(_rowsLbl, "Rows", Theme.Success), 1, 0);
+        panel.Controls.Add(StatCard(_periodLbl, "Period", Theme.Warning), 2, 0);
+        return panel;
+    }
+
+    private Control BuildToolbar()
+    {
+        Panel bar = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Padding = new Padding(16, 10, 16, 10), Margin = new Padding(16, 0, 16, 12) };
+        TableLayoutPanel layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 9, RowCount = 1, Margin = Padding.Empty };
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 56));
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 140));
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 36));
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 140));
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 96));
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 82));
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 76));
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 76));
+
+        Label fromL = Cap("From");
+        Label toL = Cap("To");
+        _from.Dock = DockStyle.Fill; _from.Margin = new Padding(0, 4, 8, 4);
+        _to.Dock = DockStyle.Fill; _to.Margin = new Padding(0, 4, 8, 4);
+
+        Button run = MkBtn("Run", true); run.Click += (s, e) => RunSelectedReport();
+        Button print = MkBtn("Print", false); print.Click += (s, e) => PrintReport();
+        Button excel = MkBtn("CSV", false); excel.Click += (s, e) => ExportDelimited(',', "CSV Files (*.csv)|*.csv", "csv");
+        Button pdf = MkBtn("PDF", false); pdf.Click += (s, e) => ExportPdf();
+
+        layout.Controls.Add(fromL, 0, 0); layout.Controls.Add(_from, 1, 0);
+        layout.Controls.Add(toL, 2, 0); layout.Controls.Add(_to, 3, 0);
+        layout.Controls.Add(run, 5, 0); layout.Controls.Add(print, 6, 0);
+        layout.Controls.Add(excel, 7, 0); layout.Controls.Add(pdf, 8, 0);
+        bar.Controls.Add(layout);
+        return bar;
+    }
+
+    private static Label Cap(string text) => new Label { Text = text, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, ForeColor = Theme.Muted, Font = Theme.SmallFont, Margin = Padding.Empty };
+    private static Button MkBtn(string text, bool primary) { Button b = Theme.ActionButton(text, primary ? "report" : "product", primary); b.Image = null; b.Padding = new Padding(4); b.TextAlign = ContentAlignment.MiddleCenter; b.Dock = DockStyle.Fill; b.AutoSize = false; b.MinimumSize = Size.Empty; b.Margin = new Padding(0, 2, 6, 2); return b; }
+
+    private Control BuildBody()
+    {
+        _split = new SplitContainer { Dock = DockStyle.Fill, Orientation = Orientation.Vertical, SplitterWidth = 16, BackColor = Theme.Background, Margin = new Padding(16, 0, 16, 0) };
+        _split.Panel1MinSize = 0; _split.Panel2MinSize = 0;
+        _split.Panel1.BackColor = Color.White; _split.Panel1.Padding = new Padding(14);
+        _split.Panel2.BackColor = Color.White; _split.Panel2.Padding = new Padding(14);
+        _split.Panel1.Controls.Add(BuildNav());
+        _split.Panel2.Controls.Add(BuildWorkspace());
+        return _split;
     }
 
     private Control BuildNav()
     {
-        Panel nav = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Padding = new Padding(14), Margin = new Padding(0, 0, 16, 16) };
-        Label heading = new Label { Text = "REPORT NAVIGATION", Font = Theme.SectionFont, ForeColor = Theme.Muted, Dock = DockStyle.Top, Height = 28 };
-        Label sub = new Label { Text = "Select a report category and item", Font = Theme.SmallFont, ForeColor = Theme.Muted, Dock = DockStyle.Top, Height = 24 };
+        TableLayoutPanel nav = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3, Margin = Padding.Empty };
+        nav.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));
+        nav.RowStyles.Add(new RowStyle(SizeType.Absolute, 26));
+        nav.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        Label heading = new Label { Text = "REPORT NAVIGATION", Font = Theme.SectionFont, ForeColor = Theme.Muted, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft };
+        Label sub = new Label { Text = "Select a report category and item", Font = Theme.SmallFont, ForeColor = Theme.Muted, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft };
         _tree.Dock = DockStyle.Fill;
         _tree.BorderStyle = BorderStyle.None;
+        _tree.Margin = new Padding(0, 8, 0, 0);
         _tree.AfterSelect += (s, e) => RunSelectedReport();
-        nav.Controls.Add(_tree);
-        nav.Controls.Add(sub);
-        nav.Controls.Add(heading);
+        nav.Controls.Add(heading, 0, 0);
+        nav.Controls.Add(sub, 0, 1);
+        nav.Controls.Add(_tree, 0, 2);
         return nav;
     }
 
     private Control BuildWorkspace()
     {
-        TableLayoutPanel workspace = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3, BackColor = Theme.Background, Margin = new Padding(0, 0, 0, 16) };
-        workspace.RowStyles.Add(new RowStyle(SizeType.Absolute, 148));
-        workspace.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        TableLayoutPanel workspace = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3, Margin = Padding.Empty };
         workspace.RowStyles.Add(new RowStyle(SizeType.Absolute, 34));
-        workspace.Controls.Add(BuildTop(), 0, 0);
-        workspace.Controls.Add(BuildGridHost(), 0, 1);
-        workspace.Controls.Add(BuildFooter(), 0, 2);
+        workspace.RowStyles.Add(new RowStyle(SizeType.Absolute, 24));
+        workspace.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        _title.Dock = DockStyle.Fill; _title.TextAlign = ContentAlignment.MiddleLeft;
+        _summary.Dock = DockStyle.Fill; _summary.TextAlign = ContentAlignment.MiddleLeft;
+        workspace.Controls.Add(_title, 0, 0);
+        workspace.Controls.Add(_summary, 0, 1);
+        workspace.Controls.Add(BuildGridHost(), 0, 2);
         return workspace;
     }
 
-    private Control BuildTop()
-    {
-        Panel top = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Padding = new Padding(16, 12, 16, 10), Margin = new Padding(0, 0, 0, 28) };
-        TableLayoutPanel layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3, Margin = Padding.Empty };
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 30));
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 24));
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 44));
-
-        FlowLayoutPanel filters = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.LeftToRight, WrapContents = false, AutoScroll = true, Margin = Padding.Empty };
-        filters.Controls.Add(Cap("From")); filters.Controls.Add(_from);
-        filters.Controls.Add(Cap("To")); filters.Controls.Add(_to);
-        Button run = MkBtn("Run Report", true); run.Click += (s, e) => RunSelectedReport();
-        Button print = MkBtn("Print", false); print.Click += (s, e) => PrintReport();
-        Button excel = MkBtn("Export CSV", false); excel.Click += (s, e) => ExportDelimited(',', "CSV Files (*.csv)|*.csv", "csv");
-        Button pdf = MkBtn("Export PDF", false); pdf.Click += (s, e) => ExportPdf();
-        filters.Controls.Add(run); filters.Controls.Add(print); filters.Controls.Add(excel); filters.Controls.Add(pdf);
-
-        layout.Controls.Add(_title, 0, 0);
-        layout.Controls.Add(_summary, 0, 1);
-        layout.Controls.Add(filters, 0, 2);
-        top.Controls.Add(layout);
-        return top;
-    }
-
-    private static Label Cap(string text) => new Label { Text = text, AutoSize = true, ForeColor = Theme.Muted, Font = Theme.SmallFont, Margin = new Padding(0, 10, 6, 0) };
-    private static Button MkBtn(string text, bool primary) { Button b = Theme.ActionButton(text, primary ? "report" : "product", primary); b.AutoSize = false; b.Size = new Size(110, 34); b.MinimumSize = Size.Empty; b.Margin = new Padding(8, 4, 0, 0); return b; }
-
     private Control BuildGridHost()
     {
-        Panel host = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Padding = new Padding(12), Margin = new Padding(0, 4, 0, 0) };
+        Panel host = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Padding = new Padding(0, 8, 0, 0), Margin = Padding.Empty };
         Theme.StyleGrid(_grid);
         _grid.Dock = DockStyle.Fill;
         _grid.ReadOnly = true;
         _grid.AutoGenerateColumns = true;
+        _grid.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.DisplayedCells;
         _grid.RowTemplate.Height = 32; _grid.ColumnHeadersHeight = 34;
         host.Controls.Add(_grid);
         return host;
@@ -111,8 +181,31 @@ public sealed class ReportsForm : Form
     private Control BuildFooter()
     {
         Panel footer = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Padding = new Padding(16, 0, 16, 0), Margin = Padding.Empty };
-        footer.Controls.Add(_status);
+        TableLayoutPanel layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, Margin = Padding.Empty };
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 160));
+        Label live = new Label { Text = "LIVE DATABASE", Dock = DockStyle.Fill, Font = Theme.TinyFont, ForeColor = Theme.Muted, TextAlign = ContentAlignment.MiddleRight };
+        layout.Controls.Add(_status, 0, 0);
+        layout.Controls.Add(live, 1, 0);
+        footer.Controls.Add(layout);
         return footer;
+    }
+
+    protected override void OnShown(EventArgs e) { base.OnShown(e); ApplySplit(); }
+    protected override void OnResize(EventArgs e) { base.OnResize(e); ApplySplit(); }
+
+    private void ApplySplit()
+    {
+        if (_split == null || !_split.IsHandleCreated) return;
+        try
+        {
+            _split.Panel1MinSize = 0; _split.Panel2MinSize = 0;
+            if (_split.Width <= 0) return;
+            int max = Math.Max(0, _split.Width - _split.SplitterWidth - 400);
+            int safe = Math.Max(240, Math.Min(_pendingSplit, max));
+            if (max > 240) _split.SplitterDistance = safe;
+        }
+        catch { }
     }
 
     private void BuildTree()
@@ -123,6 +216,8 @@ public sealed class ReportsForm : Form
         _tree.Nodes.Add(MakeNode("Product Reports", "product", "Top Selling Products", "Product Sales by Period"));
         _tree.Nodes.Add(MakeNode("Customer Reports", "customers", "Customer Purchase History", "Top Customers"));
         _tree.ExpandAll();
+        _reportsLbl.Text = _tree.Nodes.Cast<TreeNode>().Sum(node => node.Nodes.Count).ToString();
+        _periodLbl.Text = _from.Value.ToString("dd MMM") + " - " + _to.Value.ToString("dd MMM");
         if (_tree.Nodes.Count > 0 && _tree.Nodes[0].Nodes.Count > 0) _tree.SelectedNode = _tree.Nodes[0].Nodes[0];
     }
 
@@ -147,13 +242,13 @@ public sealed class ReportsForm : Form
             {
                 "Daily Sales Summary" => Report(@"
                     SELECT date(SaleDate) AS Day, COUNT(*) AS Transactions,
-                           IFNULL(SUM(Subtotal),0) AS Subtotal, IFNULL(SUM(DiscountTotal),0) AS Discount,
-                           IFNULL(SUM(TaxTotal),0) AS Tax, IFNULL(SUM(Total),0) AS Total
+                           IFNULL(SUM(Subtotal),0) AS Subtotal, IFNULL(SUM(Discount),0) AS Discount,
+                           IFNULL(SUM(Tax),0) AS Tax, IFNULL(SUM(Total),0) AS Total
                     FROM Sales WHERE SaleDate BETWEEN @from AND @to AND Status <> 'Refunded'
                     GROUP BY date(SaleDate) ORDER BY Day DESC", from, to),
                 "Monthly Sales Summary" => Report(@"
                     SELECT strftime('%Y-%m', SaleDate) AS Month, COUNT(*) AS Transactions,
-                           IFNULL(SUM(Total),0) AS Total, IFNULL(SUM(TaxTotal),0) AS Tax
+                           IFNULL(SUM(Total),0) AS Total, IFNULL(SUM(Tax),0) AS Tax
                     FROM Sales WHERE SaleDate BETWEEN @from AND @to AND Status <> 'Refunded'
                     GROUP BY strftime('%Y-%m', SaleDate) ORDER BY Month DESC", from, to),
                 "Sales by Cashier" => Report(@"
@@ -211,6 +306,8 @@ public sealed class ReportsForm : Form
 
             _grid.DataSource = _reportTable;
             _summary.Text = _reportTable.Rows.Count + " row(s) | " + _from.Value.ToString("dd MMM yyyy") + " - " + _to.Value.ToString("dd MMM yyyy");
+            _rowsLbl.Text = _reportTable.Rows.Count.ToString();
+            _periodLbl.Text = _from.Value.ToString("dd MMM") + " - " + _to.Value.ToString("dd MMM");
             _status.Text = "Report ready: " + _reportName;
         }
         catch (Exception ex)
@@ -218,6 +315,7 @@ public sealed class ReportsForm : Form
             _reportTable = new DataTable();
             _grid.DataSource = _reportTable;
             _summary.Text = "Report failed";
+            _rowsLbl.Text = "0";
             _status.Text = ex.Message;
         }
     }
