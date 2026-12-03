@@ -65,8 +65,8 @@ public sealed class MainForm : Form
     private int _captureStep;
 
     private bool _collapsed = false;
-    private ComboBox _userCombo;
     private TableLayoutPanel _root;
+    public bool SignOutRequested { get; private set; }
     public MainForm(string captureDirectory = null)
     {
         Current = this;
@@ -97,6 +97,14 @@ public sealed class MainForm : Form
     public Form OpenChild(Form child)
     {
         Type type = child.GetType();
+
+        if (child is ReportsForm && !AppSession.IsAdmin)
+        {
+            child.Dispose();
+            _statusText.Text = "Reports require an Admin sign-in.";
+            return null;
+        }
+
         _openForms.TryGetValue(type, out Form existing);
 
         if (existing != null && child is RestockForm)
@@ -305,21 +313,38 @@ public sealed class MainForm : Form
         newSale.Margin = new Padding(8, 6, 0, 0);
         newSale.Click += (s, e) => OpenChild<POSForm>();
 
-        _userCombo = new ComboBox
+        Label identity = new Label
         {
-            Width = 112,
-            DropDownStyle = ComboBoxStyle.DropDownList,
+            Text = AppSession.DisplayName + "  ·  " + AppSession.Role,
+            Width = 132,
+            Height = 42,
             Font = Theme.SmallFont,
             ForeColor = Theme.Ink,
-            BackColor = Theme.Paper,
-            Items = { "Admin", "User1", "User2" },
-            SelectedIndex = 0,
+            BackColor = Theme.PaperAlt,
+            BorderStyle = BorderStyle.FixedSingle,
+            TextAlign = ContentAlignment.MiddleCenter,
+            AutoEllipsis = true,
             Margin = new Padding(8, 9, 0, 0)
         };
-        _userCombo.SelectedIndexChanged += UserCombo_SelectedIndexChanged;
+
+        Button signOut = new Button
+        {
+            Text = "Sign out",
+            Font = Theme.SmallFont,
+            AutoSize = false,
+            Size = new Size(76, 42),
+            FlatStyle = FlatStyle.Flat,
+            BackColor = Theme.Paper,
+            ForeColor = Theme.Muted,
+            Cursor = Cursors.Hand,
+            Margin = new Padding(8, 9, 0, 0)
+        };
+        signOut.FlatAppearance.BorderColor = Theme.Border;
+        signOut.Click += (s, e) => RequestSignOut();
 
         actions.Controls.Add(newSale);
-        actions.Controls.Add(_userCombo);
+        actions.Controls.Add(identity);
+        actions.Controls.Add(signOut);
 
         layout.Controls.Add(brand, 0, 0);
         layout.Controls.Add(titleStack, 1, 0);
@@ -339,14 +364,20 @@ public sealed class MainForm : Form
         }
     }
 
-    private void UserCombo_SelectedIndexChanged(object sender, EventArgs e)
+    private void RequestSignOut()
     {
-        int sel = _userCombo.SelectedIndex;
-        AppSession.CashierName = string.IsNullOrEmpty(_userCombo.Text) ? "Admin" : _userCombo.Text;
-        AppSession.IsAdmin = sel <= 0;
-        if (_navButtons.TryGetValue("reports", out Button reportsButton))
-            reportsButton.Visible = sel == 0;
-    }    private Panel BuildSidebar()
+        if (MessageBox.Show(
+                "Sign out of NexaMart POS on this terminal?",
+                "Sign out",
+                MessageBoxButtons.YesNo,
+                MessageBoxIcon.Question) != DialogResult.Yes)
+            return;
+
+        SignOutRequested = true;
+        Close();
+    }
+
+    private Panel BuildSidebar()
     {
         Panel sidebar = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Nav };
 
@@ -382,7 +413,9 @@ public sealed class MainForm : Form
         nav.Controls.Add(NavItem("products", "Products", "product", (s, e) => OpenChild<ProductsForm>()));
         nav.Controls.Add(NavItem("customers", "Customers", "customer", (s, e) => OpenChild<CustomersForm>()));
         nav.Controls.Add(NavItem("sales", "Sales History", "receipt", (s, e) => OpenChild<TransactionsForm>()));
-        nav.Controls.Add(NavItem("reports", "Reports", "report", (s, e) => OpenChild<ReportsForm>()));
+        Button reportsNav = NavItem("reports", "Reports", "report", (s, e) => OpenChild<ReportsForm>());
+        reportsNav.Visible = AppSession.IsAdmin;
+        nav.Controls.Add(reportsNav);
 
         nav.Controls.Add(NavSection("Inventory", 18));
         nav.Controls.Add(NavItem("restock", "Receive Stock", "restock", (s, e) => OpenChild<RestockForm>()));
@@ -526,7 +559,7 @@ public sealed class MainForm : Form
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 18));
         layout.Controls.Add(new Label
         {
-            Text = AppSession.CashierName + " cashier",
+            Text = AppSession.CashierName + "  ·  " + AppSession.Role,
             Font = Theme.Sans(9F, FontStyle.Bold),
             ForeColor = Theme.NavText,
             Dock = DockStyle.Fill,

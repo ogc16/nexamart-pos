@@ -86,6 +86,20 @@ INSERT OR IGNORE INTO Settings(Key, Value) VALUES
     ('ReceiptFooter',   'Thank You'),
     ('LoyaltyPointValue', '1');
 
+CREATE TABLE IF NOT EXISTS Users (
+    Id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    Username    TEXT    NOT NULL UNIQUE,
+    DisplayName TEXT    NOT NULL DEFAULT '',
+    PinHash     TEXT    NOT NULL,
+    Role        TEXT    NOT NULL DEFAULT 'Cashier',
+    IsActive    INTEGER NOT NULL DEFAULT 1,
+    LastLoginAt TEXT    NOT NULL DEFAULT '',
+    CreatedAt   TEXT    NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_users_username ON Users(Username);
+
+
 CREATE TABLE IF NOT EXISTS Payments (
     Id        INTEGER PRIMARY KEY AUTOINCREMENT,
     SaleId    INTEGER NOT NULL REFERENCES Sales(Id) ON DELETE CASCADE,

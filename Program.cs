@@ -60,7 +60,21 @@ internal static class Program
         Thread.Sleep(1500);
         splash.Close();
 
-        Application.Run(new MainForm(captureDirectory));
+        while (true)
+        {
+            // Capture mode runs unattended, so it signs in as the seeded Admin.
+            if (captureDirectory == null)
+            {
+                using var login = new LoginForm();
+                if (login.ShowDialog() != DialogResult.OK) return;
+            }
+
+            using var main = new MainForm(captureDirectory);
+            Application.Run(main);
+            if (!main.SignOutRequested) return;
+
+            AppSession.Reset();
+        }
     }
 
     private static void OnUiThreadException(object sender, ThreadExceptionEventArgs e)
