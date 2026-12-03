@@ -15,7 +15,7 @@ public class SplashScreen : Form
 
         var label = new Label
         {
-            Text = "NexaMart POS",
+            Text = LocaleService.T("app.title", "NexaMart POS"),
             Font = Theme.DisplayFont,
             ForeColor = Theme.Ink,
             Dock = DockStyle.Fill,

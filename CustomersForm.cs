@@ -8,19 +8,19 @@ namespace NexaMartPOS;
 public sealed class CustomersForm : Form
 {
     private readonly DataGridView _grid = new DataGridView();
-    private readonly TextBox _search = Theme.SearchBox("Search by name, phone, or email...");
+    private readonly TextBox _search = Theme.SearchBox(LocaleService.T("customers.search_placeholder", "Search by name, phone, or email..."));
     private readonly ListView _sales = Theme.CreateListView();
-    private readonly Label _detailName = new Label { Text = "Select a customer", Font = Theme.Sans(14F, FontStyle.Bold), ForeColor = Theme.Ink, Dock = DockStyle.Top, Height = 30 };
-    private readonly Label _detailContact = new Label { Text = "Customer details and recent sales appear here", Font = Theme.SmallFont, ForeColor = Theme.Muted, Dock = DockStyle.Top, Height = 24 };
+    private readonly Label _detailName = new Label { Text = LocaleService.T("customers.detail.select", "Select a customer"), Font = Theme.Sans(14F, FontStyle.Bold), ForeColor = Theme.Ink, Dock = DockStyle.Top, Height = 30 };
+    private readonly Label _detailContact = new Label { Text = LocaleService.T("customers.detail.placeholder", "Customer details and recent sales appear here"), Font = Theme.SmallFont, ForeColor = Theme.Muted, Dock = DockStyle.Top, Height = 24 };
     private readonly Label _count = new Label { Dock = DockStyle.Fill, Font = Theme.SmallFont, ForeColor = Theme.Muted, TextAlign = ContentAlignment.MiddleLeft };
-    private readonly Label _totalLbl = Stat("0", "Customers");
-    private readonly Label _spendLbl = Stat(Theme.Money(0), "Total Spend");
+    private readonly Label _totalLbl = Stat("0", LocaleService.T("customers.stat.customers", "Customers"));
+    private readonly Label _spendLbl = Stat(Theme.Money(0), LocaleService.T("customers.stat.total_spend", "Total Spend"));
     private SplitContainer _split;
     private int _pendingSplitDistance = 680;
 
     public CustomersForm()
     {
-        Text = "Customers";
+        Text = LocaleService.T("customers.title", "Customers");
         BackColor = Theme.Background;
         Font = Theme.UiFont;
         BuildInterface();
@@ -74,9 +74,9 @@ public sealed class CustomersForm : Form
 
         _search.Dock = DockStyle.Fill; _search.Margin = new Padding(0, 2, 10, 2);
         _search.TextChanged += (s, e) => LoadCustomers();
-        Button add = MkBtn("Add Customer", true); add.Click += (s, e) => AddCustomer();
-        Button edit = MkBtn("Edit", false); edit.Click += (s, e) => EditCustomer();
-        Button del = MkBtn("Delete", false); del.Click += (s, e) => DeleteCustomer();
+        Button add = MkBtn(LocaleService.T("customers.button.add", "Add Customer"), true); add.Click += (s, e) => AddCustomer();
+        Button edit = MkBtn(LocaleService.T("customers.button.edit", "Edit"), false); edit.Click += (s, e) => EditCustomer();
+        Button del = MkBtn(LocaleService.T("customers.button.delete", "Delete"), false); del.Click += (s, e) => DeleteCustomer();
         layout.Controls.Add(_search, 0, 0); layout.Controls.Add(add, 1, 0); layout.Controls.Add(edit, 2, 0); layout.Controls.Add(del, 3, 0);
         bar.Controls.Add(layout);
         return bar;
@@ -104,22 +104,22 @@ public sealed class CustomersForm : Form
         _grid.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
         _grid.MultiSelect = false;
         _grid.RowTemplate.Height = 34; _grid.ColumnHeadersHeight = 36;
-        _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Name", DataPropertyName = "Name", AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill, MinimumWidth = 140 });
-        _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Phone", DataPropertyName = "Phone", Width = 130 });
-        _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Email", DataPropertyName = "Email", Width = 220 });
-        _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Joined", DataPropertyName = "CreatedAt", Width = 110 });
-        _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Total Spend", DataPropertyName = "TotalSpend", Width = 120, DefaultCellStyle = new DataGridViewCellStyle { Format = "N2", Alignment = DataGridViewContentAlignment.MiddleRight } });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = LocaleService.T("customers.column.name", "Name"), DataPropertyName = "Name", AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill, MinimumWidth = 140 });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = LocaleService.T("customers.column.phone", "Phone"), DataPropertyName = "Phone", Width = 130 });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = LocaleService.T("customers.column.email", "Email"), DataPropertyName = "Email", Width = 220 });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = LocaleService.T("customers.column.joined", "Joined"), DataPropertyName = "CreatedAt", Width = 110 });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = LocaleService.T("customers.column.total_spend", "Total Spend"), DataPropertyName = "TotalSpend", Width = 120, DefaultCellStyle = new DataGridViewCellStyle { Format = "N2", Alignment = DataGridViewContentAlignment.MiddleRight } });
         _grid.SelectionChanged += (s, e) => LoadCustomerSales();
         _split.Panel1.Controls.Add(_grid);
 
         Panel detail = new Panel { Dock = DockStyle.Fill, BackColor = Color.White };
         _sales.Dock = DockStyle.Fill;
         _sales.Columns.Clear();
-        _sales.Columns.Add("Invoice", 130);
-        _sales.Columns.Add("Date", 140);
-        _sales.Columns.Add("Items", 60, HorizontalAlignment.Right);
-        _sales.Columns.Add("Total", 110, HorizontalAlignment.Right);
-        _sales.Columns.Add("Payment", 90);
+        _sales.Columns.Add(LocaleService.T("customers.sales.column.invoice", "Invoice"), 130);
+        _sales.Columns.Add(LocaleService.T("customers.sales.column.date", "Date"), 140);
+        _sales.Columns.Add(LocaleService.T("customers.sales.column.items", "Items"), 60, HorizontalAlignment.Right);
+        _sales.Columns.Add(LocaleService.T("customers.sales.column.total", "Total"), 110, HorizontalAlignment.Right);
+        _sales.Columns.Add(LocaleService.T("customers.sales.column.payment", "Payment"), 90);
         detail.Controls.Add(_sales);
         detail.Controls.Add(_detailContact);
         detail.Controls.Add(_detailName);
@@ -143,7 +143,7 @@ public sealed class CustomersForm : Form
         decimal spend = 0m;
         foreach (var c in list) spend += c.TotalSpend;
         _spendLbl.Text = Theme.Money(spend);
-        _count.Text = list.Count + " customer(s)";
+        _count.Text = string.Format(LocaleService.T("customers.count", "{0} customer(s)"), list.Count);
         if (list.Count > 0 && _grid.Rows.Count > 0) _grid.Rows[0].Selected = true;
         else ClearDetail();
     }
@@ -156,7 +156,7 @@ public sealed class CustomersForm : Form
         _sales.Items.Clear();
         if (customer == null) { ClearDetail(); return; }
         _detailName.Text = customer.Name;
-        _detailContact.Text = $"{customer.Phone}   |   {customer.Email}   |   Lifetime spend: {Theme.Money(customer.TotalSpend)}";
+        _detailContact.Text = string.Format(LocaleService.T("customers.detail.lifetime_spend", "{0}   |   {1}   |   Lifetime spend: {2}"), customer.Phone, customer.Email, Theme.Money(customer.TotalSpend));
         DataTable table = Database.Query(@"SELECT s.InvoiceNo, s.SaleDate, s.Total, s.PaymentMethod,
                                            (SELECT COUNT(*) FROM SaleItems i WHERE i.SaleId = s.Id) AS Items
                                            FROM Sales s WHERE s.CustomerId = @id ORDER BY s.SaleDate DESC LIMIT 12",
@@ -170,28 +170,28 @@ public sealed class CustomersForm : Form
             item.SubItems.Add(Convert.ToString(row["PaymentMethod"]));
             _sales.Items.Add(item);
         }
-        _count.Text = $"{_grid.Rows.Count} customer(s) | {customer.Name}: {_sales.Items.Count} recent sale(s)";
+        _count.Text = string.Format(LocaleService.T("customers.count_with_selection", "{0} customer(s) | {1}: {2} recent sale(s)"), _grid.Rows.Count, customer.Name, _sales.Items.Count);
     }
 
     private void ClearDetail()
     {
-        _detailName.Text = "Select a customer";
-        _detailContact.Text = "Customer details and recent sales appear here";
+        _detailName.Text = LocaleService.T("customers.detail.select", "Select a customer");
+        _detailContact.Text = LocaleService.T("customers.detail.placeholder", "Customer details and recent sales appear here");
         _sales.Items.Clear();
     }
 
     private void AddCustomer() { using CustomerEditForm dialog = new CustomerEditForm(); if (dialog.ShowDialog(this) == DialogResult.OK) LoadCustomers(); }
     private void EditCustomer()
     {
-        Customer c = SelectedCustomer(); if (c == null) { MessageBox.Show("Select a customer first.", "Edit Customer", MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
+        Customer c = SelectedCustomer(); if (c == null) { MessageBox.Show(LocaleService.T("customers.message.select_first", "Select a customer first."), LocaleService.T("customers.message.edit_title", "Edit Customer"), MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
         using CustomerEditForm dialog = new CustomerEditForm(c); if (dialog.ShowDialog(this) == DialogResult.OK) LoadCustomers();
     }
     private void DeleteCustomer()
     {
-        Customer c = SelectedCustomer(); if (c == null) { MessageBox.Show("Select a customer first.", "Delete Customer", MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
-        if (MessageBox.Show($"Delete '{c.Name}'?", "Confirm Delete", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
+        Customer c = SelectedCustomer(); if (c == null) { MessageBox.Show(LocaleService.T("customers.message.select_first", "Select a customer first."), LocaleService.T("customers.message.delete_title", "Delete Customer"), MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
+        if (MessageBox.Show(string.Format(LocaleService.T("customers.message.delete_confirm", "Delete '{0}'?"), c.Name), LocaleService.T("customers.message.confirm_delete_title", "Confirm Delete"), MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
         try { Database.Execute("DELETE FROM Customers WHERE Id=@id", cmd => cmd.Parameters.AddWithValue("@id", c.Id)); LoadCustomers(); }
-        catch (Exception ex) { MessageBox.Show("This customer has sales history and cannot be deleted.\n\n" + ex.Message, "Referential Integrity", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+        catch (Exception ex) { MessageBox.Show(LocaleService.T("customers.message.referential_integrity", "This customer has sales history and cannot be deleted.") + "\n\n" + ex.Message, LocaleService.T("customers.message.referential_integrity_title", "Referential Integrity"), MessageBoxButtons.OK, MessageBoxIcon.Warning); }
     }
 
     protected override void OnShown(EventArgs e)

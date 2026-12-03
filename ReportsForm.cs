@@ -12,23 +12,24 @@ public sealed class ReportsForm : Form
 {
     private readonly TreeView _tree = Theme.CreateTree();
     private readonly DataGridView _grid = new DataGridView();
-    private readonly Label _title = new Label { Text = "Report Center", Font = Theme.Sans(14F, FontStyle.Bold), ForeColor = Theme.Ink, Dock = DockStyle.Top, Height = 30 };
-    private readonly Label _summary = new Label { Text = "Choose a report from the navigation tree", Font = Theme.SmallFont, ForeColor = Theme.Muted, Dock = DockStyle.Top, Height = 22 };
+    private readonly Label _title = new Label { Text = LocaleService.T("reports.title", "Report Center"), Font = Theme.Sans(14F, FontStyle.Bold), ForeColor = Theme.Ink, Dock = DockStyle.Top, Height = 30 };
+    private readonly Label _summary = new Label { Text = LocaleService.T("reports.choose_report", "Choose a report from the navigation tree"), Font = Theme.SmallFont, ForeColor = Theme.Muted, Dock = DockStyle.Top, Height = 22 };
     private readonly DateTimePicker _from = new DateTimePicker { Font = Theme.UiFont, Format = DateTimePickerFormat.Custom, CustomFormat = "dd MMM yyyy", Width = 130 };
     private readonly DateTimePicker _to = new DateTimePicker { Font = Theme.UiFont, Format = DateTimePickerFormat.Custom, CustomFormat = "dd MMM yyyy", Width = 130 };
     private readonly Label _status = new Label { Dock = DockStyle.Fill, Font = Theme.SmallFont, ForeColor = Theme.Muted, TextAlign = ContentAlignment.MiddleLeft };
-    private readonly Label _reportsLbl = Stat("0", "Reports");
-    private readonly Label _rowsLbl = Stat("0", "Rows");
-    private readonly Label _periodLbl = Stat("This month", "Period");
+    private readonly Label _reportsLbl = Stat("0", LocaleService.T("reports.stat.reports", "Reports"));
+    private readonly Label _rowsLbl = Stat("0", LocaleService.T("reports.stat.rows", "Rows"));
+    private readonly Label _periodLbl = Stat(LocaleService.T("reports.period.initial", "This month"), LocaleService.T("reports.stat.period", "Period"));
     private SplitContainer _split;
     private int _pendingSplit = 340;
     private DataTable _reportTable = new DataTable();
-    private string _reportName = "Report";
+    private string _reportName = LocaleService.T("reports.default_name", "Report");
+    private string _reportKey = "Report";
     private int _printRowIndex;
 
     public ReportsForm()
     {
-        Text = "Report Center";
+        Text = LocaleService.T("reports.title", "Report Center");
         BackColor = Theme.Background;
         Font = Theme.UiFont;
         BuildInterface();
@@ -81,9 +82,9 @@ public sealed class ReportsForm : Form
         panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 24f));
         panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 24f));
         panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 52f));
-        panel.Controls.Add(StatCard(_reportsLbl, "Reports", Theme.Primary), 0, 0);
-        panel.Controls.Add(StatCard(_rowsLbl, "Rows", Theme.Success), 1, 0);
-        panel.Controls.Add(StatCard(_periodLbl, "Period", Theme.Warning), 2, 0);
+        panel.Controls.Add(StatCard(_reportsLbl, LocaleService.T("reports.stat.reports", "Reports"), Theme.Primary), 0, 0);
+        panel.Controls.Add(StatCard(_rowsLbl, LocaleService.T("reports.stat.rows", "Rows"), Theme.Success), 1, 0);
+        panel.Controls.Add(StatCard(_periodLbl, LocaleService.T("reports.stat.period", "Period"), Theme.Warning), 2, 0);
         return panel;
     }
 
@@ -101,15 +102,15 @@ public sealed class ReportsForm : Form
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 76));
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 76));
 
-        Label fromL = Cap("From");
-        Label toL = Cap("To");
+        Label fromL = Cap(LocaleService.T("reports.from", "From"));
+        Label toL = Cap(LocaleService.T("reports.to", "To"));
         _from.Dock = DockStyle.Fill; _from.Margin = new Padding(0, 4, 8, 4);
         _to.Dock = DockStyle.Fill; _to.Margin = new Padding(0, 4, 8, 4);
 
-        Button run = MkBtn("Run", true); run.Click += (s, e) => RunSelectedReport();
-        Button print = MkBtn("Print", false); print.Click += (s, e) => PrintReport();
-        Button excel = MkBtn("CSV", false); excel.Click += (s, e) => ExportDelimited(',', "CSV Files (*.csv)|*.csv", "csv");
-        Button pdf = MkBtn("PDF", false); pdf.Click += (s, e) => ExportPdf();
+        Button run = MkBtn(LocaleService.T("reports.run", "Run"), true); run.Click += (s, e) => RunSelectedReport();
+        Button print = MkBtn(LocaleService.T("reports.print", "Print"), false); print.Click += (s, e) => PrintReport();
+        Button excel = MkBtn(LocaleService.T("reports.csv", "CSV"), false); excel.Click += (s, e) => ExportDelimited(',', LocaleService.T("reports.csv_filter", "CSV Files (*.csv)|*.csv"), "csv");
+        Button pdf = MkBtn(LocaleService.T("reports.pdf", "PDF"), false); pdf.Click += (s, e) => ExportPdf();
 
         layout.Controls.Add(fromL, 0, 0); layout.Controls.Add(_from, 1, 0);
         layout.Controls.Add(toL, 2, 0); layout.Controls.Add(_to, 3, 0);
@@ -139,8 +140,8 @@ public sealed class ReportsForm : Form
         nav.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));
         nav.RowStyles.Add(new RowStyle(SizeType.Absolute, 26));
         nav.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        Label heading = new Label { Text = "REPORT NAVIGATION", Font = Theme.SectionFont, ForeColor = Theme.Muted, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft };
-        Label sub = new Label { Text = "Select a report category and item", Font = Theme.SmallFont, ForeColor = Theme.Muted, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft };
+        Label heading = new Label { Text = LocaleService.T("reports.nav.heading", "REPORT NAVIGATION"), Font = Theme.SectionFont, ForeColor = Theme.Muted, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft };
+        Label sub = new Label { Text = LocaleService.T("reports.nav.sub", "Select a report category and item"), Font = Theme.SmallFont, ForeColor = Theme.Muted, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft };
         _tree.Dock = DockStyle.Fill;
         _tree.BorderStyle = BorderStyle.None;
         _tree.Margin = new Padding(0, 8, 0, 0);
@@ -184,7 +185,7 @@ public sealed class ReportsForm : Form
         TableLayoutPanel layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, Margin = Padding.Empty };
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 160));
-        Label live = new Label { Text = "LIVE DATABASE", Dock = DockStyle.Fill, Font = Theme.TinyFont, ForeColor = Theme.Muted, TextAlign = ContentAlignment.MiddleRight };
+        Label live = new Label { Text = LocaleService.T("reports.live_database", "LIVE DATABASE"), Dock = DockStyle.Fill, Font = Theme.TinyFont, ForeColor = Theme.Muted, TextAlign = ContentAlignment.MiddleRight };
         layout.Controls.Add(_status, 0, 0);
         layout.Controls.Add(live, 1, 0);
         footer.Controls.Add(layout);
@@ -211,26 +212,40 @@ public sealed class ReportsForm : Form
     private void BuildTree()
     {
         _tree.Nodes.Clear();
-        _tree.Nodes.Add(MakeNode("Sales Reports", "report", "Daily Sales Summary", "Monthly Sales Summary", "Sales by Cashier", "Sales by Payment Method"));
-        _tree.Nodes.Add(MakeNode("Inventory Reports", "inventory", "Current Stock Levels", "Low Stock Items", "Stock Movement History", "Inventory Valuation"));
-        _tree.Nodes.Add(MakeNode("Product Reports", "product", "Top Selling Products", "Product Sales by Period"));
-        _tree.Nodes.Add(MakeNode("Customer Reports", "customers", "Customer Purchase History", "Top Customers"));
+        _tree.Nodes.Add(MakeNode("Sales Reports", "reports.cat.sales", "report",
+            ("Daily Sales Summary", "reports.item.daily_sales_summary"),
+            ("Monthly Sales Summary", "reports.item.monthly_sales_summary"),
+            ("Sales by Cashier", "reports.item.sales_by_cashier"),
+            ("Sales by Payment Method", "reports.item.sales_by_payment_method")));
+        _tree.Nodes.Add(MakeNode("Inventory Reports", "reports.cat.inventory", "inventory",
+            ("Current Stock Levels", "reports.item.current_stock_levels"),
+            ("Low Stock Items", "reports.item.low_stock_items"),
+            ("Stock Movement History", "reports.item.stock_movement_history"),
+            ("Inventory Valuation", "reports.item.inventory_valuation")));
+        _tree.Nodes.Add(MakeNode("Product Reports", "reports.cat.products", "product",
+            ("Top Selling Products", "reports.item.top_selling_products"),
+            ("Product Sales by Period", "reports.item.product_sales_by_period")));
+        _tree.Nodes.Add(MakeNode("Customer Reports", "reports.cat.customers", "customers",
+            ("Customer Purchase History", "reports.item.customer_purchase_history"),
+            ("Top Customers", "reports.item.top_customers")));
         _tree.ExpandAll();
         _reportsLbl.Text = _tree.Nodes.Cast<TreeNode>().Sum(node => node.Nodes.Count).ToString();
         _periodLbl.Text = _from.Value.ToString("dd MMM") + " - " + _to.Value.ToString("dd MMM");
         if (_tree.Nodes.Count > 0 && _tree.Nodes[0].Nodes.Count > 0) _tree.SelectedNode = _tree.Nodes[0].Nodes[0];
     }
 
-    private static TreeNode MakeNode(string title, string icon, params string[] children)
+    private static TreeNode MakeNode(string title, string titleKey, string icon, params (string key, string textKey)[] children)
     {
-        TreeNode node = new TreeNode(title) { NodeFont = Theme.SectionFont, ImageKey = icon, SelectedImageKey = icon };
-        foreach (string child in children) node.Nodes.Add(new TreeNode(child) { ImageKey = icon, SelectedImageKey = icon });
+        TreeNode node = new TreeNode(LocaleService.T(titleKey, title)) { Tag = title, NodeFont = Theme.SectionFont, ImageKey = icon, SelectedImageKey = icon };
+        foreach ((string key, string textKey) in children)
+            node.Nodes.Add(new TreeNode(LocaleService.T(textKey, key)) { Tag = key, ImageKey = icon, SelectedImageKey = icon });
         return node;
     }
 
     private void RunSelectedReport()
     {
         if (_tree.SelectedNode == null || _tree.SelectedNode.Parent == null) return;
+        _reportKey = _tree.SelectedNode.Tag as string ?? _tree.SelectedNode.Text;
         _reportName = _tree.SelectedNode.Text;
         _title.Text = _reportName;
         DateTime from = _from.Value.Date;
@@ -238,7 +253,7 @@ public sealed class ReportsForm : Form
 
         try
         {
-            _reportTable = _reportName switch
+            _reportTable = _reportKey switch
             {
                 "Daily Sales Summary" => Report(@"
                     SELECT date(SaleDate) AS Day, COUNT(*) AS Transactions,
@@ -305,16 +320,16 @@ public sealed class ReportsForm : Form
             };
 
             _grid.DataSource = _reportTable;
-            _summary.Text = _reportTable.Rows.Count + " row(s) | " + _from.Value.ToString("dd MMM yyyy") + " - " + _to.Value.ToString("dd MMM yyyy");
+            _summary.Text = string.Format(LocaleService.T("reports.summary.rows", "{0} row(s) | {1} - {2}"), _reportTable.Rows.Count, _from.Value.ToString("dd MMM yyyy"), _to.Value.ToString("dd MMM yyyy"));
             _rowsLbl.Text = _reportTable.Rows.Count.ToString();
             _periodLbl.Text = _from.Value.ToString("dd MMM") + " - " + _to.Value.ToString("dd MMM");
-            _status.Text = "Report ready: " + _reportName;
+            _status.Text = string.Format(LocaleService.T("reports.status.ready", "Report ready: {0}"), _reportName);
         }
         catch (Exception ex)
         {
             _reportTable = new DataTable();
             _grid.DataSource = _reportTable;
-            _summary.Text = "Report failed";
+            _summary.Text = LocaleService.T("reports.status.failed", "Report failed");
             _rowsLbl.Text = "0";
             _status.Text = ex.Message;
         }
@@ -332,7 +347,7 @@ public sealed class ReportsForm : Form
 
     private void PrintReport()
     {
-        if (_reportTable.Rows.Count == 0) { MessageBox.Show("Run a report first.", "Print", MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
+        if (_reportTable.Rows.Count == 0) { MessageBox.Show(LocaleService.T("reports.msg.run_first", "Run a report first."), LocaleService.T("reports.msg.print_title", "Print"), MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
         _printRowIndex = 0;
         using PrintDocument doc = new PrintDocument();
         doc.DocumentName = _reportName;
@@ -365,14 +380,14 @@ public sealed class ReportsForm : Form
 
     private void ExportDelimited(char sep, string filter, string ext)
     {
-        if (_reportTable.Rows.Count == 0) { MessageBox.Show("Run a report first.", "Export", MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
+        if (_reportTable.Rows.Count == 0) { MessageBox.Show(LocaleService.T("reports.msg.run_first", "Run a report first."), LocaleService.T("reports.msg.export_title", "Export"), MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
         using SaveFileDialog dlg = new SaveFileDialog { Filter = filter, FileName = _reportName.Replace(' ', '_') + "." + ext };
         if (dlg.ShowDialog(this) != DialogResult.OK) return;
         using StreamWriter sw = new StreamWriter(dlg.FileName);
         sw.WriteLine(string.Join(sep, _reportTable.Columns.Cast<DataColumn>().Select(c => Esc(c.ColumnName, sep))));
         foreach (DataRow row in _reportTable.Rows)
             sw.WriteLine(string.Join(sep, row.ItemArray.Select(v => Esc(Convert.ToString(v), sep))));
-        _status.Text = "Exported: " + dlg.FileName;
+        _status.Text = string.Format(LocaleService.T("reports.status.exported", "Exported: {0}"), dlg.FileName);
     }
     private static string Esc(string v, char sep)
     {
@@ -383,8 +398,8 @@ public sealed class ReportsForm : Form
 
     private void ExportPdf()
     {
-        if (_reportTable.Rows.Count == 0) { MessageBox.Show("Run a report first.", "Export PDF", MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
-        using SaveFileDialog dlg = new SaveFileDialog { Filter = "PDF Files (*.pdf)|*.pdf", FileName = _reportName.Replace(' ', '_') + ".pdf" };
+        if (_reportTable.Rows.Count == 0) { MessageBox.Show(LocaleService.T("reports.msg.run_first", "Run a report first."), LocaleService.T("reports.msg.export_pdf_title", "Export PDF"), MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
+        using SaveFileDialog dlg = new SaveFileDialog { Filter = LocaleService.T("reports.pdf_filter", "PDF Files (*.pdf)|*.pdf"), FileName = _reportName.Replace(' ', '_') + ".pdf" };
         if (dlg.ShowDialog(this) != DialogResult.OK) return;
         try
         {
@@ -393,10 +408,10 @@ public sealed class ReportsForm : Form
             foreach (DataRow row in _reportTable.Rows) lines.Add(string.Join(" | ", row.ItemArray.Select(v => Convert.ToString(v))));
             File.WriteAllLines(Path.ChangeExtension(dlg.FileName, ".txt"), lines);
             File.WriteAllText(dlg.FileName, "%PDF-1.4\n% NexaMart report export fallback\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF");
-            MessageBox.Show("PDF export created a basic placeholder PDF and a full text export at:\n" + Path.ChangeExtension(dlg.FileName, ".txt"), "Export PDF", MessageBoxButtons.OK, MessageBoxIcon.Information);
-            _status.Text = "Exported: " + dlg.FileName;
+            MessageBox.Show(string.Format(LocaleService.T("reports.msg.pdf_exported", "PDF export created a basic placeholder PDF and a full text export at:\n{0}"), Path.ChangeExtension(dlg.FileName, ".txt")), LocaleService.T("reports.msg.export_pdf_title", "Export PDF"), MessageBoxButtons.OK, MessageBoxIcon.Information);
+            _status.Text = string.Format(LocaleService.T("reports.status.exported", "Exported: {0}"), dlg.FileName);
         }
-        catch (Exception ex) { MessageBox.Show(ex.Message, "Export PDF", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+        catch (Exception ex) { MessageBox.Show(ex.Message, LocaleService.T("reports.msg.export_pdf_title", "Export PDF"), MessageBoxButtons.OK, MessageBoxIcon.Error); }
     }
 
     public void SelectDefaultReport()

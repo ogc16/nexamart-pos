@@ -32,7 +32,7 @@ public sealed class PaymentForm : Form
         Font = Theme.Sans(10F),
         BorderStyle = BorderStyle.FixedSingle,
         Dock = DockStyle.Fill,
-        PlaceholderText = "Reference (optional)"
+        PlaceholderText = LocaleService.T("payment.reference_optional", "Reference (optional)")
     };
     private readonly DataGridView _grid = new DataGridView();
     private readonly Label _totalValue = new Label();
@@ -49,7 +49,7 @@ public sealed class PaymentForm : Form
         _cashier = string.IsNullOrWhiteSpace(cashier) ? AppSession.CashierName : cashier;
         _stockOverride = stockOverride;
 
-        Text = "Take Payment - " + LocaleService.ShopName;
+        Text = LocaleService.T("payment.take_payment", "Take Payment") + " - " + LocaleService.ShopName;
         ClientSize = new Size(940, 620);
         MinimumSize = new Size(860, 580);
         StartPosition = FormStartPosition.CenterParent;
@@ -125,7 +125,7 @@ public sealed class PaymentForm : Form
         };
         Label totalCaption = new Label
         {
-            Text = "TOTAL DUE",
+            Text = LocaleService.T("payment.total_due", "TOTAL DUE"),
             Font = Theme.SectionFont,
             ForeColor = Theme.Success,
             AutoSize = true,
@@ -138,7 +138,7 @@ public sealed class PaymentForm : Form
         _totalValue.Location = new Point(16, 30);
         Label cashier = new Label
         {
-            Text = "Cashier: " + _cashier,
+            Text = LocaleService.T("payment.cashier", "Cashier") + ": " + _cashier,
             Font = Theme.SmallFont,
             ForeColor = Theme.Muted,
             AutoSize = true,
@@ -151,7 +151,7 @@ public sealed class PaymentForm : Form
         {
             Label overrideLabel = new Label
             {
-                Text = "ADMIN STOCK OVERRIDE",
+                Text = LocaleService.T("payment.admin_stock_override", "ADMIN STOCK OVERRIDE"),
                 Font = Theme.Sans(8F, FontStyle.Bold),
                 ForeColor = Theme.Danger,
                 AutoSize = true,
@@ -171,30 +171,30 @@ public sealed class PaymentForm : Form
         _grid.RowTemplate.Height = 38;
         _grid.ColumnHeadersHeight = 34;
         _grid.MultiSelect = false;
-        _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Method", FillWeight = 38 });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = LocaleService.T("payment.method", "Method"), FillWeight = 38 });
         _grid.Columns.Add(new DataGridViewTextBoxColumn
         {
-            HeaderText = "Applied",
+            HeaderText = LocaleService.T("payment.applied", "Applied"),
             Width = 88,
             DefaultCellStyle = new DataGridViewCellStyle { Alignment = DataGridViewContentAlignment.MiddleRight }
         });
         _grid.Columns.Add(new DataGridViewTextBoxColumn
         {
-            HeaderText = "Tendered",
+            HeaderText = LocaleService.T("payment.tendered", "Tendered"),
             Width = 88,
             DefaultCellStyle = new DataGridViewCellStyle { Alignment = DataGridViewContentAlignment.MiddleRight }
         });
         _grid.Columns.Add(new DataGridViewTextBoxColumn
         {
-            HeaderText = "Change",
+            HeaderText = LocaleService.T("payment.change", "Change"),
             Width = 82,
             DefaultCellStyle = new DataGridViewCellStyle { Alignment = DataGridViewContentAlignment.MiddleRight }
         });
-        _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Reference", FillWeight = 32 });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = LocaleService.T("payment.reference", "Reference"), FillWeight = 32 });
         _grid.Columns.Add(new DataGridViewButtonColumn
         {
             HeaderText = "",
-            Text = "Remove",
+            Text = LocaleService.T("payment.remove", "Remove"),
             UseColumnTextForButtonValue = true,
             Width = 74,
             FlatStyle = FlatStyle.Flat
@@ -205,7 +205,7 @@ public sealed class PaymentForm : Form
             if (e.ColumnIndex != 5) return;
             _payments.RemoveAt(e.RowIndex);
             UpdateSummary();
-            SetStatus("Payment removed.", Theme.Muted);
+            SetStatus(LocaleService.T("payment.payment_removed", "Payment removed."), Theme.Muted);
         };
         left.Controls.Add(_grid, 0, 1);
 
@@ -223,7 +223,7 @@ public sealed class PaymentForm : Form
         _paidValue.Location = new Point(16, 12);
         Label paidCaption = new Label
         {
-            Text = "Paid so far",
+            Text = LocaleService.T("payment.paid_so_far", "Paid so far"),
             Font = Theme.SmallFont,
             ForeColor = Theme.Muted,
             AutoSize = true,
@@ -236,7 +236,7 @@ public sealed class PaymentForm : Form
         _remainingValue.Location = new Point(16, 40);
         Label remainingCaption = new Label
         {
-            Text = "Balance",
+            Text = LocaleService.T("payment.balance", "Balance"),
             Font = Theme.SmallFont,
             ForeColor = Theme.Muted,
             AutoSize = true,
@@ -244,7 +244,7 @@ public sealed class PaymentForm : Form
         };
         Label changeCaption = new Label
         {
-            Text = "CHANGE DUE",
+            Text = LocaleService.T("payment.change_due", "CHANGE DUE"),
             Font = Theme.SectionFont,
             ForeColor = Theme.Success,
             AutoSize = true,
@@ -261,7 +261,7 @@ public sealed class PaymentForm : Form
         });
         left.Controls.Add(summary, 0, 2);
 
-        _complete.Text = "COMPLETE SALE";
+        _complete.Text = LocaleService.T("payment.complete_sale", "COMPLETE SALE");
         _complete.Font = Theme.Sans(14F, FontStyle.Bold);
         _complete.BackColor = Theme.Success;
         _complete.ForeColor = Color.White;
@@ -296,7 +296,7 @@ public sealed class PaymentForm : Form
 
         Label methodHeader = new Label
         {
-            Text = "PAYMENT METHOD",
+            Text = LocaleService.T("payment.payment_method", "PAYMENT METHOD"),
             Font = Theme.SectionFont,
             ForeColor = Theme.Muted,
             Dock = DockStyle.Fill,
@@ -346,7 +346,7 @@ public sealed class PaymentForm : Form
         Panel amountPanel = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Background };
         Label amountCaption = new Label
         {
-            Text = "AMOUNT",
+            Text = LocaleService.T("payment.amount", "AMOUNT"),
             Font = Theme.SectionFont,
             ForeColor = Theme.Muted,
             AutoSize = true,
@@ -392,7 +392,7 @@ public sealed class PaymentForm : Form
         actions.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 30F));
         Button add = new Button
         {
-            Text = "ADD PAYMENT",
+            Text = LocaleService.T("payment.add_payment", "ADD PAYMENT"),
             Dock = DockStyle.Fill,
             Font = Theme.Sans(11F, FontStyle.Bold),
             BackColor = Theme.Primary,
@@ -405,7 +405,7 @@ public sealed class PaymentForm : Form
         add.Click += AddPaymentClicked;
         Button cancel = new Button
         {
-            Text = "Cancel",
+            Text = LocaleService.T("payment.cancel", "Cancel"),
             Dock = DockStyle.Fill,
             Font = Theme.Sans(10F, FontStyle.Bold),
             BackColor = Color.White,
@@ -420,7 +420,7 @@ public sealed class PaymentForm : Form
         actions.Controls.Add(cancel, 1, 0);
         right.Controls.Add(actions, 0, 5);
 
-        _status.Text = "Enter an amount and tap Add Payment.";
+        _status.Text = LocaleService.T("payment.enter_amount_prompt", "Enter an amount and tap Add Payment.");
         _status.Font = Theme.SmallFont;
         _status.ForeColor = Theme.Muted;
         _status.Dock = DockStyle.Fill;
@@ -459,9 +459,10 @@ public sealed class PaymentForm : Form
             for (int column = 0; column < 3; column++)
             {
                 string key = keys[row, column];
+                string display = key == "Exact" ? LocaleService.T("payment.exact", "Exact") : key;
                 Button button = new Button
                 {
-                    Text = key,
+                    Text = display,
                     Dock = DockStyle.Fill,
                     Font = Theme.Sans(key == "Exact" ? 8.5F : 14F, FontStyle.Bold),
                     FlatStyle = FlatStyle.Flat,
@@ -519,10 +520,10 @@ public sealed class PaymentForm : Form
             button.FlatAppearance.BorderColor = selected ? Theme.PrimaryDark : Theme.Border;
         }
         _reference.PlaceholderText = PosSaleService.IsCash(_method)
-            ? "Cash received (change is calculated)"
+            ? LocaleService.T("payment.cash_received_change_calculated", "Cash received (change is calculated)")
             : string.Equals(_method, "Store Credit", StringComparison.OrdinalIgnoreCase)
-                ? "Store credit code (required)"
-                : "Reference (optional)";
+                ? LocaleService.T("payment.store_credit_code_required", "Store credit code (required)")
+                : LocaleService.T("payment.reference_optional", "Reference (optional)");
     }
 
     private void AddPaymentClicked(object sender, EventArgs e)
@@ -531,13 +532,13 @@ public sealed class PaymentForm : Form
         decimal remaining = Math.Max(0m, _total - paid);
         if (remaining <= 0.009m)
         {
-            SetStatus("This sale is already fully paid.", Theme.Warning);
+            SetStatus(LocaleService.T("payment.already_fully_paid", "This sale is already fully paid."), Theme.Warning);
             return;
         }
 
         if (!TryParseAmount(_amount.Text, out decimal entered) || entered <= 0m)
         {
-            SetStatus("Enter an amount greater than zero.", Theme.Danger);
+            SetStatus(LocaleService.T("payment.enter_amount_greater_than_zero", "Enter an amount greater than zero."), Theme.Danger);
             return;
         }
 
@@ -545,13 +546,13 @@ public sealed class PaymentForm : Form
         {
             if (string.Equals(_method, "Store Credit", StringComparison.OrdinalIgnoreCase) && string.IsNullOrWhiteSpace(_reference.Text))
             {
-                SetStatus("Enter store credit code in Reference.", Theme.Danger);
+                SetStatus(LocaleService.T("payment.enter_store_credit_code", "Enter store credit code in Reference."), Theme.Danger);
                 return;
             }
             if (string.Equals(_method, "Store Credit", StringComparison.OrdinalIgnoreCase))
             {
                 var sc = StoreCreditService.FindActiveByCode(_reference.Text.Trim());
-                if (sc == null || sc.Balance <= 0.009m) { SetStatus("Store credit not found or empty.", Theme.Danger); return; }
+                if (sc == null || sc.Balance <= 0.009m) { SetStatus(LocaleService.T("payment.store_credit_not_found_or_empty", "Store credit not found or empty."), Theme.Danger); return; }
                 entered = Math.Min(entered, sc.Balance);
                 _amount.Text = entered.ToString("0.00", CultureInfo.InvariantCulture);
             }
@@ -563,11 +564,11 @@ public sealed class PaymentForm : Form
             UpdateSummary();
 
             if (line.Change > 0m)
-                SetStatus("Change due: " + LocaleService.Money(line.Change), Theme.Success);
+                SetStatus(LocaleService.T("payment.change_due_status", "Change due: ") + LocaleService.Money(line.Change), Theme.Success);
             else if (line.Amount < Math.Round(entered, 2))
-                SetStatus("Added " + LocaleService.Money(line.Amount) + " (capped at amount due).", Theme.Muted);
+                SetStatus(LocaleService.T("payment.added_prefix", "Added ") + LocaleService.Money(line.Amount) + LocaleService.T("payment.capped_at_amount_due_suffix", " (capped at amount due)."), Theme.Muted);
             else
-                SetStatus(line.Method + " payment added.", Theme.Success);
+                SetStatus(line.Method + LocaleService.T("payment.payment_added_suffix", " payment added."), Theme.Success);
         }
         catch (Exception exception)
         {
@@ -580,7 +581,7 @@ public sealed class PaymentForm : Form
         decimal paid = _payments.Sum(payment => payment.Amount);
         if (_total > 0.009m && paid < _total - 0.009m)
         {
-            SetStatus("Balance still due: " + LocaleService.Money(_total - paid), Theme.Danger);
+            SetStatus(LocaleService.T("payment.balance_still_due", "Balance still due: ") + LocaleService.Money(_total - paid), Theme.Danger);
             return;
         }
         DialogResult = DialogResult.OK;
@@ -607,7 +608,7 @@ public sealed class PaymentForm : Form
 
         _totalValue.Text = LocaleService.Money(_total);
         _paidValue.Text = LocaleService.Money(paid);
-        _remainingValue.Text = remaining <= 0.009m ? "PAID IN FULL" : LocaleService.Money(remaining);
+        _remainingValue.Text = remaining <= 0.009m ? LocaleService.T("payment.paid_in_full", "PAID IN FULL") : LocaleService.Money(remaining);
         _remainingValue.ForeColor = remaining <= 0.009m ? Theme.Success : Theme.Danger;
         _changeValue.Text = LocaleService.Money(change);
         _changeValue.ForeColor = change > 0m ? Theme.Success : Theme.Muted;

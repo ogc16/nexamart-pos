@@ -9,16 +9,16 @@ public sealed class TransactionsForm : Form
 {
     private readonly DateTimePicker _from = new DateTimePicker { Font = Theme.UiFont, Format = DateTimePickerFormat.Custom, CustomFormat = "dd MMM yyyy", Width = 130 };
     private readonly DateTimePicker _to = new DateTimePicker { Font = Theme.UiFont, Format = DateTimePickerFormat.Custom, CustomFormat = "dd MMM yyyy", Width = 130 };
-    private readonly TextBox _search = Theme.SearchBox("Search invoice, customer, amount...");
+    private readonly TextBox _search = Theme.SearchBox(LocaleService.T("transactions.searchPlaceholder", "Search invoice, customer, amount..."));
     private readonly DataGridView _grid = new DataGridView();
     private readonly DataGridView _items = new DataGridView();
-    private readonly Label _detailHeader = new Label { Text = "Select a transaction", Font = Theme.Sans(14F, FontStyle.Bold), ForeColor = Theme.Ink, Dock = DockStyle.Top, Height = 30 };
-    private readonly Label _detailMeta = new Label { Text = "Sale details appear here", Font = Theme.SmallFont, ForeColor = Theme.Muted, Dock = DockStyle.Top, Height = 22 };
+    private readonly Label _detailHeader = new Label { Text = LocaleService.T("transactions.selectTransaction", "Select a transaction"), Font = Theme.Sans(14F, FontStyle.Bold), ForeColor = Theme.Ink, Dock = DockStyle.Top, Height = 30 };
+    private readonly Label _detailMeta = new Label { Text = LocaleService.T("transactions.saleDetailsHere", "Sale details appear here"), Font = Theme.SmallFont, ForeColor = Theme.Muted, Dock = DockStyle.Top, Height = 22 };
     private readonly Label _detailTotals = new Label { Text = "", Font = Theme.SmallFont, ForeColor = Theme.Ink, Dock = DockStyle.Bottom, Height = 90, Padding = new Padding(0, 8, 0, 0) };
     private readonly Label _count = new Label { Dock = DockStyle.Fill, Font = Theme.SmallFont, ForeColor = Theme.Muted, TextAlign = ContentAlignment.MiddleLeft };
-    private readonly Label _salesLbl = Stat("0", "Transactions");
-    private readonly Label _totalLbl = Stat(Theme.Money(0), "Total Sales");
-    private readonly Label _refundLbl = Stat(Theme.Money(0), "Refunded");
+    private readonly Label _salesLbl = Stat("0", LocaleService.T("transactions.statTransactions", "Transactions"));
+    private readonly Label _totalLbl = Stat(Theme.Money(0), LocaleService.T("transactions.statTotalSales", "Total Sales"));
+    private readonly Label _refundLbl = Stat(Theme.Money(0), LocaleService.T("transactions.statRefunded", "Refunded"));
     private SplitContainer _split;
     private int _pendingSplit = 360;
     private long _selectedSaleId;
@@ -27,7 +27,7 @@ public sealed class TransactionsForm : Form
 
     public TransactionsForm()
     {
-        Text = "Sales History";
+        Text = LocaleService.T("transactions.title", "Sales History");
         BackColor = Theme.Background;
         Font = Theme.UiFont;
         BuildInterface();
@@ -89,16 +89,16 @@ public sealed class TransactionsForm : Form
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 92));
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 100));
 
-        Label fromL = Cap("From"); Label toL = Cap("To"); toL.TextAlign = ContentAlignment.MiddleCenter;
+        Label fromL = Cap(LocaleService.T("transactions.from", "From")); Label toL = Cap(LocaleService.T("transactions.to", "To")); toL.TextAlign = ContentAlignment.MiddleCenter;
         _from.Dock = DockStyle.Fill; _from.Margin = new Padding(0, 4, 8, 4);
         _to.Dock = DockStyle.Fill; _to.Margin = new Padding(0, 4, 8, 4);
         _search.Dock = DockStyle.Fill; _search.Margin = new Padding(0, 2, 8, 2);
         _search.KeyDown += (s, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; ApplyFilter(); } };
 
-        Button filter = MkBtn("Filter", false); filter.Click += (s, e) => ApplyFilter();
-        Button view = MkBtn("View", false); view.Click += (s, e) => LoadSelected();
-        Button receipt = MkBtn("Receipt", false); receipt.Click += (s, e) => ReprintSelected();
-        Button refund = MkBtn("Refund", true); refund.Click += (s, e) => RefundSelected();
+        Button filter = MkBtn(LocaleService.T("transactions.filter", "Filter"), false); filter.Click += (s, e) => ApplyFilter();
+        Button view = MkBtn(LocaleService.T("transactions.view", "View"), false); view.Click += (s, e) => LoadSelected();
+        Button receipt = MkBtn(LocaleService.T("transactions.receipt", "Receipt"), false); receipt.Click += (s, e) => ReprintSelected();
+        Button refund = MkBtn(LocaleService.T("transactions.refund", "Refund"), true); refund.Click += (s, e) => RefundSelected();
 
         layout.Controls.Add(fromL, 0, 0); layout.Controls.Add(_from, 1, 0); layout.Controls.Add(toL, 2, 0); layout.Controls.Add(_to, 3, 0);
         layout.Controls.Add(filter, 4, 0); layout.Controls.Add(_search, 5, 0); layout.Controls.Add(view, 6, 0); layout.Controls.Add(receipt, 7, 0); layout.Controls.Add(refund, 8, 0);
@@ -121,14 +121,14 @@ public sealed class TransactionsForm : Form
         _grid.SelectionMode = DataGridViewSelectionMode.FullRowSelect; _grid.MultiSelect = false;
         _grid.RowTemplate.Height = 34; _grid.ColumnHeadersHeight = 36;
         _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Id", DataPropertyName = "Id", Visible = false });
-        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "InvoiceNo", HeaderText = "Invoice", DataPropertyName = "InvoiceNo", Width = 150 });
-        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "SaleDate", HeaderText = "Date", DataPropertyName = "SaleDate", Width = 140 });
-        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "CustomerName", HeaderText = "Customer", DataPropertyName = "CustomerName", Width = 160 });
-        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Cashier", HeaderText = "Cashier", DataPropertyName = "Cashier", Width = 120 });
-        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "ItemCount", HeaderText = "Items", DataPropertyName = "ItemCount", Width = 60, DefaultCellStyle = RightAlign() });
-        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Total", HeaderText = "Total", DataPropertyName = "Total", Width = 110, DefaultCellStyle = MoneyCell() });
-        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "PaymentMethod", HeaderText = "Payment", DataPropertyName = "PaymentMethod", Width = 110 });
-        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Status", HeaderText = "Status", DataPropertyName = "Status", Width = 110 });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "InvoiceNo", HeaderText = LocaleService.T("transactions.colInvoice", "Invoice"), DataPropertyName = "InvoiceNo", Width = 150 });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "SaleDate", HeaderText = LocaleService.T("transactions.colDate", "Date"), DataPropertyName = "SaleDate", Width = 140 });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "CustomerName", HeaderText = LocaleService.T("transactions.colCustomer", "Customer"), DataPropertyName = "CustomerName", Width = 160 });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Cashier", HeaderText = LocaleService.T("transactions.colCashier", "Cashier"), DataPropertyName = "Cashier", Width = 120 });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "ItemCount", HeaderText = LocaleService.T("transactions.colItems", "Items"), DataPropertyName = "ItemCount", Width = 60, DefaultCellStyle = RightAlign() });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Total", HeaderText = LocaleService.T("transactions.colTotal", "Total"), DataPropertyName = "Total", Width = 110, DefaultCellStyle = MoneyCell() });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "PaymentMethod", HeaderText = LocaleService.T("transactions.colPayment", "Payment"), DataPropertyName = "PaymentMethod", Width = 110 });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Status", HeaderText = LocaleService.T("transactions.colStatus", "Status"), DataPropertyName = "Status", Width = 110 });
         _grid.SelectionChanged += (s, e) => { if (!_loading) LoadSelected(); };
         _grid.CellDoubleClick += (s, e) => { if (e.RowIndex >= 0) LoadSelected(); };
         _split.Panel1.Controls.Add(_grid);
@@ -144,10 +144,10 @@ public sealed class TransactionsForm : Form
         Theme.StyleGrid(_items);
         _items.Dock = DockStyle.Fill; _items.ReadOnly = true; _items.AutoGenerateColumns = false;
         _items.RowTemplate.Height = 30; _items.ColumnHeadersHeight = 34;
-        _items.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Item", DataPropertyName = "ProductName", AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill });
-        _items.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Qty", DataPropertyName = "Quantity", Width = 55, DefaultCellStyle = RightAlign() });
-        _items.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Price", DataPropertyName = "UnitPrice", Width = 90, DefaultCellStyle = MoneyCell() });
-        _items.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Line", DataPropertyName = "LineTotal", Width = 90, DefaultCellStyle = MoneyCell() });
+        _items.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = LocaleService.T("transactions.itemColItem", "Item"), DataPropertyName = "ProductName", AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill });
+        _items.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = LocaleService.T("transactions.itemColQty", "Qty"), DataPropertyName = "Quantity", Width = 55, DefaultCellStyle = RightAlign() });
+        _items.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = LocaleService.T("transactions.itemColPrice", "Price"), DataPropertyName = "UnitPrice", Width = 90, DefaultCellStyle = MoneyCell() });
+        _items.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = LocaleService.T("transactions.itemColLine", "Line"), DataPropertyName = "LineTotal", Width = 90, DefaultCellStyle = MoneyCell() });
         // Dock order: Fill first, then Top controls front-to-back (Header frontmost)
         left.Controls.Add(_items);
         left.Controls.Add(_detailMeta);
@@ -230,7 +230,7 @@ public sealed class TransactionsForm : Form
             _salesLbl.Text = table.Rows.Count.ToString();
             _totalLbl.Text = Theme.Money(total);
             _refundLbl.Text = Theme.Money(refunded);
-            _count.Text = table.Rows.Count + " transaction(s)";
+            _count.Text = string.Format(LocaleService.T("transactions.transactionCount", "{0} transaction(s)"), table.Rows.Count);
         }
         finally { _loading = false; }
 
@@ -305,7 +305,7 @@ public sealed class TransactionsForm : Form
         string status = GetStr("Status");
 
         _detailHeader.Text = string.IsNullOrWhiteSpace(invoice) ? _selectedInvoice : invoice;
-        _detailMeta.Text = $"{(date == DateTime.MinValue ? "" : date.ToString("dd MMM yyyy HH:mm"))}   |   {(string.IsNullOrWhiteSpace(customer) ? "Walk-in" : customer)}   |   {cashier}   |   {status}";
+        _detailMeta.Text = $"{(date == DateTime.MinValue ? "" : date.ToString("dd MMM yyyy HH:mm"))}   |   {(string.IsNullOrWhiteSpace(customer) ? LocaleService.T("transactions.walkIn", "Walk-in") : customer)}   |   {cashier}   |   {status}";
 
         DataTable items = Database.Query("SELECT ProductName, Quantity, UnitPrice, LineTotal FROM SaleItems WHERE SaleId=@id ORDER BY Id", c => c.Parameters.AddWithValue("@id", _selectedSaleId));
         _items.DataSource = items;
@@ -316,21 +316,21 @@ public sealed class TransactionsForm : Form
         decimal deposit = GetDec("DepositTotal", "Deposit");
         decimal total = GetDec("Total", "GrandTotal", "Amount");
         decimal refundedAmt = GetDec("RefundedTotal", "RefundTotal", "RefundAmount");
-        _detailTotals.Text = $"Subtotal: {Theme.Money(subtotal)}\nDiscount: {Theme.Money(discount)}\nTax: {Theme.Money(tax)}   Deposit: {Theme.Money(deposit)}\nTotal: {Theme.Money(total)}   Refunded: {Theme.Money(refundedAmt)}";
+        _detailTotals.Text = $"{LocaleService.T("transactions.subtotal", "Subtotal")}: {Theme.Money(subtotal)}\n{LocaleService.T("transactions.discount", "Discount")}: {Theme.Money(discount)}\n{LocaleService.T("transactions.tax", "Tax")}: {Theme.Money(tax)}   {LocaleService.T("transactions.deposit", "Deposit")}: {Theme.Money(deposit)}\n{LocaleService.T("transactions.total", "Total")}: {Theme.Money(total)}   {LocaleService.T("transactions.refunded", "Refunded")}: {Theme.Money(refundedAmt)}";
     }
 
     private void ClearDetail()
     {
         _selectedSaleId = 0; _selectedInvoice = string.Empty;
-        _detailHeader.Text = "Select a transaction";
-        _detailMeta.Text = "Sale details appear here";
+        _detailHeader.Text = LocaleService.T("transactions.selectTransaction", "Select a transaction");
+        _detailMeta.Text = LocaleService.T("transactions.saleDetailsHere", "Sale details appear here");
         _detailTotals.Text = "";
         _items.DataSource = null;
     }
 
     private void ReprintSelected()
     {
-        if (_selectedSaleId <= 0 || string.IsNullOrWhiteSpace(_selectedInvoice)) { MessageBox.Show("Select a sale first.", "Receipt", MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
+        if (_selectedSaleId <= 0 || string.IsNullOrWhiteSpace(_selectedInvoice)) { MessageBox.Show(LocaleService.T("transactions.selectSaleFirst", "Select a sale first."), LocaleService.T("transactions.receipt", "Receipt"), MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
         using ReceiptForm form = new ReceiptForm(_selectedInvoice);
         form.ShowDialog(this);
         AuditService.Log("Sale", _selectedSaleId.ToString(), "ReprintReceipt", AppSession.CashierName);
@@ -338,13 +338,13 @@ public sealed class TransactionsForm : Form
 
     private void RefundSelected()
     {
-        if (_selectedSaleId <= 0) { MessageBox.Show("Select a sale first.", "Refund", MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
-        if (!AppSession.IsAdmin) { MessageBox.Show("Manager/Admin approval required for refunds.", "Refund", MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
+        if (_selectedSaleId <= 0) { MessageBox.Show(LocaleService.T("transactions.selectSaleFirst", "Select a sale first."), LocaleService.T("transactions.refund", "Refund"), MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
+        if (!AppSession.IsAdmin) { MessageBox.Show(LocaleService.T("transactions.managerApprovalRequired", "Manager/Admin approval required for refunds."), LocaleService.T("transactions.refund", "Refund"), MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
         using RefundForm form = new RefundForm(_selectedSaleId, _selectedInvoice ?? "");
         if (form.ShowDialog(this) == DialogResult.OK)
         {
             ApplyFilter();
-            DialogResult ex = MessageBox.Show("Refund completed: " + form.RefundNo + "\n\nOpen POS for exchange/replacement sale?", "Refund / Exchange", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+            DialogResult ex = MessageBox.Show(string.Format(LocaleService.T("transactions.refundCompletedPrompt", "Refund completed: {0}\n\nOpen POS for exchange/replacement sale?"), form.RefundNo), LocaleService.T("transactions.refundExchange", "Refund / Exchange"), MessageBoxButtons.YesNo, MessageBoxIcon.Question);
             if (ex == DialogResult.Yes)
                 MainForm.Current?.OpenChild<POSForm>();
         }

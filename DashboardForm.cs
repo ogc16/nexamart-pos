@@ -28,14 +28,14 @@ public sealed class DashboardForm : Form
         Dock = DockStyle.Top,
         Height = 28,
         Margin = new Padding(0, 0, 0, 8),
-        PlaceholderText = "Search invoice, customer or payment..."
+        PlaceholderText = LocaleService.T("dashboard.search_placeholder", "Search invoice, customer or payment...")
     };
     private DataTable _recentData = new DataTable();
     private ListViewItem _hoveredRecentItem;
 
     public DashboardForm()
     {
-        Text = "Dashboard";
+        Text = LocaleService.T("dashboard.title", "Dashboard");
         BackColor = Theme.Background;
         Font = Theme.BodyFont;
         BuildInterface();
@@ -97,11 +97,11 @@ public sealed class DashboardForm : Form
         for (int i = 0; i < 5; i++)
             kpis.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 20));
 
-        kpis.Controls.Add(KpiCard("Sales Today", "vs yesterday", _salesValue, _salesDelta, Theme.Maroon, () => OpenKpiTarget("sales_today")), 0, 0);
-        kpis.Controls.Add(KpiCard("Transactions", "completed today", _transactionsValue, _transactionsDelta, Theme.Primary, () => OpenKpiTarget("transactions")), 1, 0);
-        kpis.Controls.Add(KpiCard("Cash Today", "cash sales", _cashValue, _cashDelta, Theme.Success, () => OpenKpiTarget("cash_today")), 2, 0);
-        kpis.Controls.Add(KpiCard("M-Pesa Today", "mobile payments", _mpesaValue, _mpesaDelta, Theme.Warning, () => OpenKpiTarget("mpesa_today")), 3, 0);
-        kpis.Controls.Add(KpiCard("Out of Stock", "needs restock", _outValue, _outDelta, Theme.Danger, () => OpenKpiTarget("out_of_stock")), 4, 0);
+        kpis.Controls.Add(KpiCard(LocaleService.T("dashboard.kpi.sales_today", "Sales Today"), LocaleService.T("dashboard.kpi.vs_yesterday", "vs yesterday"), _salesValue, _salesDelta, Theme.Maroon, () => OpenKpiTarget("sales_today")), 0, 0);
+        kpis.Controls.Add(KpiCard(LocaleService.T("dashboard.kpi.transactions", "Transactions"), LocaleService.T("dashboard.kpi.completed_today", "completed today"), _transactionsValue, _transactionsDelta, Theme.Primary, () => OpenKpiTarget("transactions")), 1, 0);
+        kpis.Controls.Add(KpiCard(LocaleService.T("dashboard.kpi.cash_today", "Cash Today"), LocaleService.T("dashboard.kpi.cash_sales", "cash sales"), _cashValue, _cashDelta, Theme.Success, () => OpenKpiTarget("cash_today")), 2, 0);
+        kpis.Controls.Add(KpiCard(LocaleService.T("dashboard.kpi.mpesa_today", "M-Pesa Today"), LocaleService.T("dashboard.kpi.mobile_payments", "mobile payments"), _mpesaValue, _mpesaDelta, Theme.Warning, () => OpenKpiTarget("mpesa_today")), 3, 0);
+        kpis.Controls.Add(KpiCard(LocaleService.T("dashboard.kpi.out_of_stock", "Out of Stock"), LocaleService.T("dashboard.kpi.needs_restock", "needs restock"), _outValue, _outDelta, Theme.Danger, () => OpenKpiTarget("out_of_stock")), 4, 0);
         root.Controls.Add(kpis, 0, 0);
 
         root.Controls.Add(BuildQuickActions(), 0, 1);
@@ -235,15 +235,15 @@ public sealed class DashboardForm : Form
             Margin = Padding.Empty,
             Padding = Padding.Empty
         };
-        actions.Controls.Add(QuickAction("New Sale", "sale", (s, e) => MainForm.Current?.OpenChild<POSForm>()));
-        actions.Controls.Add(QuickAction("Receive Stock", "restock", (s, e) => MainForm.Current?.OpenChild<RestockForm>()));
-        actions.Controls.Add(QuickAction("Add Product", "add", (s, e) =>
+        actions.Controls.Add(QuickAction(LocaleService.T("dashboard.action.new_sale", "New Sale"), "sale", (s, e) => MainForm.Current?.OpenChild<POSForm>()));
+        actions.Controls.Add(QuickAction(LocaleService.T("dashboard.action.receive_stock", "Receive Stock"), "restock", (s, e) => MainForm.Current?.OpenChild<RestockForm>()));
+        actions.Controls.Add(QuickAction(LocaleService.T("dashboard.action.add_product", "Add Product"), "add", (s, e) =>
         {
             using ProductEditForm form = new ProductEditForm();
             if (form.ShowDialog(this) == DialogResult.OK) LoadData();
         }));
-        actions.Controls.Add(QuickAction("Close Shift", "clock", (s, e) =>
-            MessageBox.Show("Shift close is handled by the counter terminal.", "Close Shift",
+        actions.Controls.Add(QuickAction(LocaleService.T("dashboard.action.close_shift", "Close Shift"), "clock", (s, e) =>
+            MessageBox.Show(LocaleService.T("dashboard.close_shift.message", "Shift close is handled by the counter terminal."), LocaleService.T("dashboard.action.close_shift", "Close Shift"),
                 MessageBoxButtons.OK, MessageBoxIcon.Information)));
 
         card.Controls.Add(actions);
@@ -282,7 +282,7 @@ public sealed class DashboardForm : Form
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 20));
 
-        Label heading = Theme.Heading("Last seven days");
+        Label heading = Theme.Heading(LocaleService.T("dashboard.chart.heading", "Last seven days"));
         heading.Font = Theme.HeadingFont;
         heading.Dock = DockStyle.Fill;
         heading.Margin = Padding.Empty;
@@ -300,11 +300,11 @@ public sealed class DashboardForm : Form
         legend.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         legend.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         legend.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        legend.Controls.Add(LegendKey(Theme.GreyBar, "Past days"), 0, 0);
-        legend.Controls.Add(LegendKey(Theme.Maroon, "Today"), 1, 0);
+        legend.Controls.Add(LegendKey(Theme.GreyBar, LocaleService.T("dashboard.chart.past_days", "Past days")), 0, 0);
+        legend.Controls.Add(LegendKey(Theme.Maroon, LocaleService.T("dashboard.chart.today", "Today")), 1, 0);
         legend.Controls.Add(new Label
         {
-            Text = "Hover a bar for value",
+            Text = LocaleService.T("dashboard.chart.hover_hint", "Hover a bar for value"),
             Font = Theme.TinyFont,
             ForeColor = Theme.Muted,
             AutoSize = true,
@@ -314,12 +314,12 @@ public sealed class DashboardForm : Form
         _chart.Dock = DockStyle.Fill;
         _chart.Margin = new Padding(0, 4, 0, 0);
 
-        layout.Controls.Add(Theme.SectionLabel("Sales rhythm"), 0, 0);
+        layout.Controls.Add(Theme.SectionLabel(LocaleService.T("dashboard.chart.section", "Sales rhythm")), 0, 0);
         layout.Controls.Add(heading, 0, 1);
         layout.Controls.Add(legend, 0, 2);
         Label partialNote = new Label
         {
-            Text = "Today is partial",
+            Text = LocaleService.T("dashboard.chart.partial_note", "Today is partial"),
             Font = Theme.TinyFont,
             ForeColor = Theme.Muted,
             Dock = DockStyle.Fill,
@@ -379,7 +379,7 @@ public sealed class DashboardForm : Form
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 36));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
-        Label heading = Theme.Heading("Latest transactions");
+        Label heading = Theme.Heading(LocaleService.T("dashboard.recent.heading", "Latest transactions"));
         heading.Font = Theme.HeadingFont;
         heading.Dock = DockStyle.Fill;
         heading.Margin = Padding.Empty;
@@ -390,13 +390,13 @@ public sealed class DashboardForm : Form
         _recent.HeaderStyle = ColumnHeaderStyle.Nonclickable;
         _recent.Font = Theme.SmallFont;
         _recent.OwnerDraw = true;
-        _recent.Columns.Add("Invoice", 112);
-        _recent.Columns.Add("Customer", 140);
-        _recent.Columns.Add("Payment", 82);
-        _recent.Columns.Add("Total", 112, HorizontalAlignment.Right);
-        _recent.Columns.Add("Time", 54);
-        _recent.Columns.Add("Status", 70);
-        _recent.Columns.Add("Action", 56);
+        _recent.Columns.Add(LocaleService.T("dashboard.col.invoice", "Invoice"), 112);
+        _recent.Columns.Add(LocaleService.T("dashboard.col.customer", "Customer"), 140);
+        _recent.Columns.Add(LocaleService.T("dashboard.col.payment", "Payment"), 82);
+        _recent.Columns.Add(LocaleService.T("dashboard.col.total", "Total"), 112, HorizontalAlignment.Right);
+        _recent.Columns.Add(LocaleService.T("dashboard.col.time", "Time"), 54);
+        _recent.Columns.Add(LocaleService.T("dashboard.col.status", "Status"), 70);
+        _recent.Columns.Add(LocaleService.T("dashboard.col.action", "Action"), 56);
         _recent.DrawItem += RecentDrawItem;
         _recent.DrawSubItem += RecentDrawSubItem;
         _recent.Resize += (s, e) => ResizeRecentColumns();
@@ -406,7 +406,7 @@ public sealed class DashboardForm : Form
 
         _recentSearch.TextChanged += (s, e) => FillRecent();
 
-        layout.Controls.Add(Theme.SectionLabel("Recent activity"), 0, 0);
+        layout.Controls.Add(Theme.SectionLabel(LocaleService.T("dashboard.recent.section", "Recent activity")), 0, 0);
         layout.Controls.Add(heading, 0, 1);
         layout.Controls.Add(_recentSearch, 0, 2);
         layout.Controls.Add(_recent, 0, 3);
@@ -483,7 +483,7 @@ public sealed class DashboardForm : Form
 
         if (e.ColumnIndex == 5)
         {
-            DrawPill(e.Graphics, bounds, "Paid");
+            DrawPill(e.Graphics, bounds, LocaleService.T("dashboard.status.paid", "Paid"));
             return;
         }
 
@@ -577,31 +577,31 @@ public sealed class DashboardForm : Form
         decimal salesPercent = yesterday == 0 ? 0 : Math.Abs(salesDelta) / yesterday * 100m;
         string salesArrow = salesDelta >= 0 ? "↑" : "↓";
         _salesDelta.Text = salesPercent == 0
-            ? "No change vs yesterday"
-            : salesArrow + " " + salesPercent.ToString("0") + "% vs yesterday (" + Theme.Money0(yesterday) + ")";
+            ? LocaleService.T("dashboard.delta.no_change_yesterday", "No change vs yesterday")
+            : salesArrow + " " + salesPercent.ToString("0") + LocaleService.T("dashboard.delta.percent_vs_yesterday", "% vs yesterday (") + Theme.Money0(yesterday) + ")";
         _salesDelta.ForeColor = salesDelta >= 0 ? Theme.Success : Theme.Danger;
 
         _transactionsValue.Text = transactions.ToString();
         long transactionDelta = transactions - transactionsYesterday;
         _transactionsDelta.Text = transactionDelta == 0
             ? string.Empty
-            : (transactionDelta > 0 ? "↑ +" + transactionDelta : "↓ " + transactionDelta) + " vs yesterday";
+            : (transactionDelta > 0 ? "↑ +" + transactionDelta : "↓ " + transactionDelta) + LocaleService.T("dashboard.delta.vs_yesterday", " vs yesterday");
         _transactionsDelta.ForeColor = transactionDelta >= 0 ? Theme.Success : Theme.Danger;
 
         _cashValue.Text = Theme.Money(cash);
         _cashDelta.Text = transactions < 5
             ? string.Empty
-            : today == 0 ? "0% of today" : (cash / today * 100).ToString("0") + "% of today";
+            : today == 0 ? LocaleService.T("dashboard.delta.zero_percent_today", "0% of today") : (cash / today * 100).ToString("0") + LocaleService.T("dashboard.delta.percent_of_today", "% of today");
         _cashDelta.ForeColor = Theme.Muted;
 
         _mpesaValue.Text = Theme.Money(mpesa);
         _mpesaDelta.Text = transactions < 5
             ? string.Empty
-            : today == 0 ? "0% of today" : (mpesa / today * 100).ToString("0") + "% of today";
+            : today == 0 ? LocaleService.T("dashboard.delta.zero_percent_today", "0% of today") : (mpesa / today * 100).ToString("0") + LocaleService.T("dashboard.delta.percent_of_today", "% of today");
         _mpesaDelta.ForeColor = Theme.Muted;
 
         _outValue.Text = outOfStock.ToString();
-        _outDelta.Text = outOfStock == 0 ? "All lines stocked" : "needs restock now";
+        _outDelta.Text = outOfStock == 0 ? LocaleService.T("dashboard.delta.all_lines_stocked", "All lines stocked") : LocaleService.T("dashboard.delta.needs_restock_now", "needs restock now");
         _outDelta.ForeColor = outOfStock == 0 ? Theme.Success : Theme.Danger;
 
         DataTable data = Database.Query(@"SELECT date(SaleDate) AS Day, SUM(Total) AS Total
@@ -640,9 +640,9 @@ public sealed class DashboardForm : Form
             item.SubItems.Add(PaymentBadge(payment));
             item.SubItems.Add(Theme.Money(Convert.ToDecimal(row["Total"])));
             item.SubItems.Add(Convert.ToDateTime(row["SaleDate"]).ToString("HH:mm"));
-            item.SubItems.Add("Paid");
+            item.SubItems.Add(LocaleService.T("dashboard.status.paid", "Paid"));
             item.SubItems.Add(string.Empty);
-            item.ToolTipText = invoice + "  |  Click to view receipt";
+            item.ToolTipText = invoice + LocaleService.T("dashboard.recent.click_receipt_suffix", "  |  Click to view receipt");
             _recent.Items.Add(item);
         }
     }

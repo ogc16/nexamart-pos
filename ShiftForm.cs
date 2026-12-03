@@ -9,30 +9,30 @@ public sealed class ShiftForm : Form
     private readonly Label _status = new Label { Font = Theme.Sans(11F, FontStyle.Bold), AutoSize = true, ForeColor = Theme.Ink };
     private readonly Label _report = new Label { Font = Theme.MonoFont, AutoSize = true, ForeColor = Theme.Ink, MaximumSize = new Size(900, 0) };
     private readonly NumericUpDown _amount = new NumericUpDown { DecimalPlaces = 2, Maximum = 1000000, Width = 140, Font = Theme.UiFont };
-    private readonly TextBox _reason = new TextBox { Width = 240, Font = Theme.UiFont, PlaceholderText = "Reason / note" };
+    private readonly TextBox _reason = new TextBox { Width = 240, Font = Theme.UiFont, PlaceholderText = LocaleService.T("shift.reason_placeholder", "Reason / note") };
 
     public ShiftForm()
     {
-        Text = "Shifts & Cash Drawer";
+        Text = LocaleService.T("shift.title", "Shifts & Cash Drawer");
         BackColor = Theme.Background;
         Dock = DockStyle.Fill;
 
         Panel card = new Panel { Dock = DockStyle.Top, Height = 360, BackColor = Color.White, Padding = new Padding(20) };
-        Label title = new Label { Text = "Shift Control", Font = Theme.Sans(16F, FontStyle.Bold), AutoSize = true, Location = new Point(20, 16) };
+        Label title = new Label { Text = LocaleService.T("shift.control", "Shift Control"), Font = Theme.Sans(16F, FontStyle.Bold), AutoSize = true, Location = new Point(20, 16) };
         _status.Location = new Point(20, 56);
-        Button open = Action("Open Shift", 20, 96, (s, e) => OpenShift());
-        Button paidIn = Action("Paid In", 160, 96, (s, e) => Drawer("PaidIn"));
-        Button paidOut = Action("Paid Out", 300, 96, (s, e) => Drawer("PaidOut"));
-        Button drop = Action("Safe Drop", 440, 96, (s, e) => Drawer("Drop"));
-        Button close = Action("Close Shift (Z)", 580, 96, (s, e) => CloseShift());
+        Button open = Action(LocaleService.T("shift.open", "Open Shift"), 20, 96, (s, e) => OpenShift());
+        Button paidIn = Action(LocaleService.T("shift.paid_in", "Paid In"), 160, 96, (s, e) => Drawer("PaidIn"));
+        Button paidOut = Action(LocaleService.T("shift.paid_out", "Paid Out"), 300, 96, (s, e) => Drawer("PaidOut"));
+        Button drop = Action(LocaleService.T("shift.safe_drop", "Safe Drop"), 440, 96, (s, e) => Drawer("Drop"));
+        Button close = Action(LocaleService.T("shift.close_z", "Close Shift (Z)"), 580, 96, (s, e) => CloseShift());
         _amount.Location = new Point(20, 146);
         _reason.Location = new Point(170, 146);
-        Label hint = new Label { Text = "Amount + reason used for open float, paid in/out, drop, or closing cash count.", AutoSize = true, ForeColor = Theme.Muted, Location = new Point(20, 180) };
+        Label hint = new Label { Text = LocaleService.T("shift.amount_hint", "Amount + reason used for open float, paid in/out, drop, or closing cash count."), AutoSize = true, ForeColor = Theme.Muted, Location = new Point(20, 180) };
         card.Controls.AddRange(new Control[] { title, _status, open, paidIn, paidOut, drop, close, _amount, _reason, hint });
         Controls.Add(card);
 
         Panel reportCard = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Padding = new Padding(20), AutoScroll = true };
-        Label rptTitle = new Label { Text = "X / Z Report", Font = Theme.Sans(14F, FontStyle.Bold), AutoSize = true, Dock = DockStyle.Top };
+        Label rptTitle = new Label { Text = LocaleService.T("shift.report_title", "X / Z Report"), Font = Theme.Sans(14F, FontStyle.Bold), AutoSize = true, Dock = DockStyle.Top };
         _report.Location = new Point(20, 50);
         reportCard.Controls.Add(_report);
         reportCard.Controls.Add(rptTitle);
@@ -56,21 +56,22 @@ public sealed class ShiftForm : Form
         Shift shift = ShiftService.GetOpenShift(1);
         if (shift == null)
         {
-            _status.Text = "No open shift. Enter opening float and click Open Shift.";
+            _status.Text = LocaleService.T("shift.status.none", "No open shift. Enter opening float and click Open Shift.");
             _report.Text = "";
             return;
         }
-        _status.Text = $"Open shift #{shift.Id} | Cashier: {shift.Cashier} | Opened: {shift.OpenedAt:g} | Float: {Theme.Money(shift.OpeningFloat)}";
+        _status.Text = $"{LocaleService.T("shift.status.open", "Open shift")} #{shift.Id} | {LocaleService.T("shift.status.cashier", "Cashier")}: {shift.Cashier} | {LocaleService.T("shift.status.opened", "Opened")}: {shift.OpenedAt:g} | {LocaleService.T("shift.status.float", "Float")}: {Theme.Money(shift.OpeningFloat)}";
         ShowReport(shift.Id);
     }
 
     private void ShowReport(int shiftId)
     {
         ShiftReport r = ShiftService.BuildReport(shiftId);
+        string closed = r.ClosedAt.HasValue ? r.ClosedAt.Value.ToString("g") : LocaleService.T("shift.report.open", "OPEN");
         _report.Text =
-            $"Shift: {r.ShiftId}\nCashier: {r.Cashier}\nOpened: {r.OpenedAt:g}\nClosed: {(r.ClosedAt.HasValue ? r.ClosedAt.Value.ToString("g") : "OPEN")}\n\n" +
-            $"Opening float:  {Theme.Money(r.OpeningFloat)}\nCash sales:     {Theme.Money(r.CashSales)}\nPaid in:        {Theme.Money(r.PaidIn)}\nPaid out:       {Theme.Money(r.PaidOut)}\nSafe drops:     {Theme.Money(r.Drops)}\nRefunds:        {Theme.Money(r.Refunds)}\n\n" +
-            $"Expected cash:  {Theme.Money(r.ExpectedCash)}\nClosing cash:   {Theme.Money(r.ClosingCash)}\nOver/Short:     {Theme.Money(r.OverShort)}";
+            $"{LocaleService.T("shift.report.shift", "Shift")}: {r.ShiftId}\n{LocaleService.T("shift.report.cashier", "Cashier")}: {r.Cashier}\n{LocaleService.T("shift.report.opened", "Opened")}: {r.OpenedAt:g}\n{LocaleService.T("shift.report.closed", "Closed")}: {closed}\n\n" +
+            $"{LocaleService.T("shift.report.opening_float", "Opening float:  ")}{Theme.Money(r.OpeningFloat)}\n{LocaleService.T("shift.report.cash_sales", "Cash sales:     ")}{Theme.Money(r.CashSales)}\n{LocaleService.T("shift.report.paid_in", "Paid in:        ")}{Theme.Money(r.PaidIn)}\n{LocaleService.T("shift.report.paid_out", "Paid out:       ")}{Theme.Money(r.PaidOut)}\n{LocaleService.T("shift.report.safe_drops", "Safe drops:     ")}{Theme.Money(r.Drops)}\n{LocaleService.T("shift.report.refunds", "Refunds:        ")}{Theme.Money(r.Refunds)}\n\n" +
+            $"{LocaleService.T("shift.report.expected_cash", "Expected cash:  ")}{Theme.Money(r.ExpectedCash)}\n{LocaleService.T("shift.report.closing_cash", "Closing cash:   ")}{Theme.Money(r.ClosingCash)}\n{LocaleService.T("shift.report.over_short", "Over/Short:     ")}{Theme.Money(r.OverShort)}";
     }
 
     private void OpenShift()
@@ -80,7 +81,7 @@ public sealed class ShiftForm : Form
             ShiftService.OpenShift(AppSession.CashierName, _amount.Value, 1);
             RefreshStatus();
         }
-        catch (Exception ex) { MessageBox.Show(ex.Message, "Shift", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+        catch (Exception ex) { MessageBox.Show(ex.Message, LocaleService.T("shift.msgbox.title", "Shift"), MessageBoxButtons.OK, MessageBoxIcon.Error); }
     }
 
     private void Drawer(string type)
@@ -88,12 +89,12 @@ public sealed class ShiftForm : Form
         try
         {
             Shift shift = ShiftService.GetOpenShift(1);
-            if (shift == null) { MessageBox.Show("Open a shift first.", "Shift", MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
-            if (string.IsNullOrWhiteSpace(_reason.Text) && type != "Drop") { MessageBox.Show("Reason is required.", "Shift", MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
+            if (shift == null) { MessageBox.Show(LocaleService.T("shift.msg.open_first", "Open a shift first."), LocaleService.T("shift.msgbox.title", "Shift"), MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
+            if (string.IsNullOrWhiteSpace(_reason.Text) && type != "Drop") { MessageBox.Show(LocaleService.T("shift.msg.reason_required", "Reason is required."), LocaleService.T("shift.msgbox.title", "Shift"), MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
             ShiftService.AddDrawerEvent(shift.Id, type, _amount.Value, _reason.Text, AppSession.CashierName);
             _reason.Clear(); _amount.Value = 0; RefreshStatus();
         }
-        catch (Exception ex) { MessageBox.Show(ex.Message, "Shift", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+        catch (Exception ex) { MessageBox.Show(ex.Message, LocaleService.T("shift.msgbox.title", "Shift"), MessageBoxButtons.OK, MessageBoxIcon.Error); }
     }
 
     private void CloseShift()
@@ -101,11 +102,11 @@ public sealed class ShiftForm : Form
         try
         {
             Shift shift = ShiftService.GetOpenShift(1);
-            if (shift == null) { MessageBox.Show("No open shift.", "Shift", MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
+            if (shift == null) { MessageBox.Show(LocaleService.T("shift.msg.none_open", "No open shift."), LocaleService.T("shift.msgbox.title", "Shift"), MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
             ShiftReport report = ShiftService.CloseShift(shift.Id, _amount.Value, AppSession.CashierName);
             ShowReport(report.ShiftId);
-            _status.Text = "Shift closed. Z report generated.";
+            _status.Text = LocaleService.T("shift.status.closed", "Shift closed. Z report generated.");
         }
-        catch (Exception ex) { MessageBox.Show(ex.Message, "Shift", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+        catch (Exception ex) { MessageBox.Show(ex.Message, LocaleService.T("shift.msgbox.title", "Shift"), MessageBoxButtons.OK, MessageBoxIcon.Error); }
     }
 }

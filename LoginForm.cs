@@ -18,7 +18,7 @@ public sealed class LoginForm : Form
 
     public LoginForm()
     {
-        Text = "NexaMart POS - Sign In";
+        Text = LocaleService.T("login.title", "NexaMart POS - Sign In");
         BackColor = Theme.Background;
         Font = Theme.UiFont;
         FormBorderStyle = FormBorderStyle.FixedDialog;
@@ -69,7 +69,7 @@ public sealed class LoginForm : Form
         });
 
         Label brand = new Label { Text = "NEXAMART", Font = Theme.Sans(18F, FontStyle.Bold), ForeColor = Color.White, BackColor = Color.Transparent, Location = new Point(88, 24), AutoSize = true };
-        Label caption = new Label { Text = "RETAIL POS   ·   SECURE SIGN IN", Font = Theme.SmallFont, ForeColor = Color.FromArgb(210, 228, 245), BackColor = Color.Transparent, Location = new Point(90, 55), AutoSize = true };
+        Label caption = new Label { Text = LocaleService.T("login.caption", "RETAIL POS   ·   SECURE SIGN IN"), Font = Theme.SmallFont, ForeColor = Color.FromArgb(210, 228, 245), BackColor = Color.Transparent, Location = new Point(90, 55), AutoSize = true };
         header.Controls.AddRange(new Control[] { mark, brand, caption });
         return header;
     }
@@ -93,10 +93,10 @@ public sealed class LoginForm : Form
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 24));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
-        Label heading = new Label { Text = "Welcome back", Font = Theme.Sans(15F, FontStyle.Bold), ForeColor = Theme.Ink, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, Margin = Padding.Empty };
-        Label subtitle = new Label { Text = "Sign in with your cashier account to open the till.", Font = Theme.SmallFont, ForeColor = Theme.Muted, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, Margin = Padding.Empty };
-        Label userLabel = new Label { Text = "USERNAME", Font = Theme.SectionFont, ForeColor = Theme.Muted, Dock = DockStyle.Fill, TextAlign = ContentAlignment.BottomLeft, Margin = Padding.Empty };
-        Label pinLabel = new Label { Text = "PIN", Font = Theme.SectionFont, ForeColor = Theme.Muted, Dock = DockStyle.Fill, TextAlign = ContentAlignment.BottomLeft, Margin = Padding.Empty };
+        Label heading = new Label { Text = LocaleService.T("login.welcome", "Welcome back"), Font = Theme.Sans(15F, FontStyle.Bold), ForeColor = Theme.Ink, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, Margin = Padding.Empty };
+        Label subtitle = new Label { Text = LocaleService.T("login.subtitle", "Sign in with your cashier account to open the till."), Font = Theme.SmallFont, ForeColor = Theme.Muted, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, Margin = Padding.Empty };
+        Label userLabel = new Label { Text = LocaleService.T("login.username", "USERNAME"), Font = Theme.SectionFont, ForeColor = Theme.Muted, Dock = DockStyle.Fill, TextAlign = ContentAlignment.BottomLeft, Margin = Padding.Empty };
+        Label pinLabel = new Label { Text = LocaleService.T("login.pin", "PIN"), Font = Theme.SectionFont, ForeColor = Theme.Muted, Dock = DockStyle.Fill, TextAlign = ContentAlignment.BottomLeft, Margin = Padding.Empty };
 
         _username.Text = "admin";
         _username.KeyDown += (s, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; _pin.Focus(); } };
@@ -108,7 +108,7 @@ public sealed class LoginForm : Form
 
         Button signIn = new Button
         {
-            Text = "SIGN IN",
+            Text = LocaleService.T("login.signin", "SIGN IN"),
             Dock = DockStyle.Fill,
             Font = Theme.TouchFont,
             BackColor = Theme.Primary,
@@ -124,7 +124,7 @@ public sealed class LoginForm : Form
 
         Button exit = new Button
         {
-            Text = "Exit",
+            Text = LocaleService.T("login.exit", "Exit"),
             Dock = DockStyle.Fill,
             Font = Theme.UiFont,
             BackColor = Theme.Paper,
@@ -141,7 +141,7 @@ public sealed class LoginForm : Form
 
         Label hint = new Label
         {
-            Text = "First run defaults:  admin / 1234   ·   cashier / 1111   (PINs are stored hashed)",
+            Text = LocaleService.T("login.hint", "First run defaults:  admin / 1234   ·   cashier / 1111   (PINs are stored hashed)"),
             Font = Theme.TinyFont,
             ForeColor = Theme.Muted,
             Dock = DockStyle.Fill,
@@ -169,7 +169,7 @@ public sealed class LoginForm : Form
     {
         return new Label
         {
-            Text = "Offline-first POS   ·   Local SQLite   ·   Nothing leaves this device",
+            Text = LocaleService.T("login.footer", "Offline-first POS   ·   Local SQLite   ·   Nothing leaves this device"),
             Dock = DockStyle.Fill,
             Font = Theme.TinyFont,
             ForeColor = Theme.Muted,
@@ -185,13 +185,13 @@ public sealed class LoginForm : Form
         string username = (_username.Text ?? string.Empty).Trim();
         string pin = _pin.Text ?? string.Empty;
 
-        if (username.Length == 0) { _error.Text = "Enter your username."; _username.Focus(); return; }
-        if (pin.Length == 0) { _error.Text = "Enter your PIN."; _pin.Focus(); return; }
+        if (username.Length == 0) { _error.Text = LocaleService.T("login.err.username", "Enter your username."); _username.Focus(); return; }
+        if (pin.Length == 0) { _error.Text = LocaleService.T("login.err.pin", "Enter your PIN."); _pin.Focus(); return; }
 
         UserAccount user = AuthService.Authenticate(username, pin);
         if (user == null)
         {
-            _error.Text = "Invalid username or PIN. Try again.";
+            _error.Text = LocaleService.T("login.err.invalid", "Invalid username or PIN. Try again.");
             _pin.Clear();
             _pin.Focus();
             return;

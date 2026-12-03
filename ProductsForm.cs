@@ -9,21 +9,21 @@ namespace NexaMartPOS;
 
 public sealed class ProductsForm : Form
 {
-    private readonly TextBox _search = Theme.SearchBox("Search by name, SKU, or barcode...");
+    private readonly TextBox _search = Theme.SearchBox(LocaleService.T("products.search_placeholder", "Search by name, SKU, or barcode..."));
     private readonly ComboBox _category = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.UiFont, Width = 180 };
     private readonly ComboBox _stockFilter = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.UiFont, Width = 140 };
     private readonly DataGridView _grid = new DataGridView();
     private readonly Label _summary = new Label { Dock = DockStyle.Fill, Font = Theme.SmallFont, ForeColor = Theme.Muted, TextAlign = ContentAlignment.MiddleLeft };
-    private readonly Label _totalLbl = MakeStat("0", "Products");
-    private readonly Label _activeLbl = MakeStat("0", "Active");
-    private readonly Label _lowLbl = MakeStat("0", "Low Stock");
-    private readonly Label _outLbl = MakeStat("0", "Out of Stock");
-    private readonly Label _valueLbl = MakeStat(Theme.Money(0), "Inventory Value");
+    private readonly Label _totalLbl = MakeStat("0", LocaleService.T("products.stat_products", "Products"));
+    private readonly Label _activeLbl = MakeStat("0", LocaleService.T("products.stat_active", "Active"));
+    private readonly Label _lowLbl = MakeStat("0", LocaleService.T("products.stat_low_stock", "Low Stock"));
+    private readonly Label _outLbl = MakeStat("0", LocaleService.T("products.stat_out_of_stock", "Out of Stock"));
+    private readonly Label _valueLbl = MakeStat(Theme.Money(0), LocaleService.T("products.stat_inventory_value", "Inventory Value"));
     private bool _loading;
 
     public ProductsForm()
     {
-        Text = "Products & Inventory";
+        Text = LocaleService.T("products.title", "Products & Inventory");
         BackColor = Theme.Background;
         Font = Theme.UiFont;
         BuildInterface();
@@ -113,9 +113,9 @@ public sealed class ProductsForm : Form
         _stockFilter.Dock = DockStyle.Fill; _stockFilter.Margin = new Padding(0, 4, 10, 4);
         _stockFilter.SelectedIndexChanged += (s, e) => { if (!_loading) LoadProducts(); };
 
-        Button add = MakeBtn("+ Add Product", true); add.Click += AddProduct;
-        Button edit = MakeBtn("Edit", false); edit.Click += EditProduct;
-        Button restock = MakeBtn("Receive Stock", false); restock.Click += RestockSelected;
+        Button add = MakeBtn(LocaleService.T("products.add_product", "+ Add Product"), true); add.Click += AddProduct;
+        Button edit = MakeBtn(LocaleService.T("products.edit", "Edit"), false); edit.Click += EditProduct;
+        Button restock = MakeBtn(LocaleService.T("products.receive_stock", "Receive Stock"), false); restock.Click += RestockSelected;
 
         layout.Controls.Add(_search, 0, 0);
         layout.Controls.Add(_category, 1, 0);
@@ -150,16 +150,16 @@ public sealed class ProductsForm : Form
         _grid.MultiSelect = false;
         _grid.AllowUserToResizeRows = false;
 
-        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Name", HeaderText = "Product", FillWeight = 24, AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill, MinimumWidth = 160, ReadOnly = true });
-        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Sku", HeaderText = "SKU", Width = 95, ReadOnly = true });
-        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Barcode", HeaderText = "Barcode", Width = 110, ReadOnly = true });
-        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Category", HeaderText = "Category", Width = 120, ReadOnly = true });
-        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Price", HeaderText = "Price", Width = 95, ReadOnly = true, DefaultCellStyle = RightCell() });
-        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Cost", HeaderText = "Cost", Width = 85, ReadOnly = true, DefaultCellStyle = RightCell() });
-        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Margin", HeaderText = "Margin", Width = 75, ReadOnly = true, DefaultCellStyle = RightCell() });
-        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Stock", HeaderText = "Stock", Width = 70, ReadOnly = true, DefaultCellStyle = RightCell() });
-        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Status", HeaderText = "Status", Width = 100, ReadOnly = true });
-        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Actions", HeaderText = "Actions", Width = 120, ReadOnly = true });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Name", HeaderText = LocaleService.T("products.col_product", "Product"), FillWeight = 24, AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill, MinimumWidth = 160, ReadOnly = true });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Sku", HeaderText = LocaleService.T("products.col_sku", "SKU"), Width = 95, ReadOnly = true });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Barcode", HeaderText = LocaleService.T("products.col_barcode", "Barcode"), Width = 110, ReadOnly = true });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Category", HeaderText = LocaleService.T("products.col_category", "Category"), Width = 120, ReadOnly = true });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Price", HeaderText = LocaleService.T("products.col_price", "Price"), Width = 95, ReadOnly = true, DefaultCellStyle = RightCell() });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Cost", HeaderText = LocaleService.T("products.col_cost", "Cost"), Width = 85, ReadOnly = true, DefaultCellStyle = RightCell() });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Margin", HeaderText = LocaleService.T("products.col_margin", "Margin"), Width = 75, ReadOnly = true, DefaultCellStyle = RightCell() });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Stock", HeaderText = LocaleService.T("products.col_stock", "Stock"), Width = 70, ReadOnly = true, DefaultCellStyle = RightCell() });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Status", HeaderText = LocaleService.T("products.col_status", "Status"), Width = 100, ReadOnly = true });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Actions", HeaderText = LocaleService.T("products.col_actions", "Actions"), Width = 120, ReadOnly = true });
 
         _grid.CellPainting += GridCellPainting;
         _grid.CellMouseClick += GridCellMouseClick;
@@ -182,13 +182,18 @@ public sealed class ProductsForm : Form
     {
         _loading = true;
         _category.Items.Clear();
-        _category.Items.Add(new Category { Id = 0, Name = "All categories" });
+        _category.Items.Add(new Category { Id = 0, Name = LocaleService.T("products.all_categories", "All categories") });
         foreach (Category c in Database.GetCategories()) _category.Items.Add(c);
         _category.DisplayMember = "Name";
         _category.SelectedIndex = 0;
 
         _stockFilter.Items.Clear();
-        _stockFilter.Items.AddRange(new object[] { "All stock", "In stock", "Low stock", "Out of stock" });
+        _stockFilter.Items.AddRange(new object[] {
+            LocaleService.T("products.filter_all_stock", "All stock"),
+            LocaleService.T("products.filter_in_stock", "In stock"),
+            LocaleService.T("products.filter_low_stock", "Low stock"),
+            LocaleService.T("products.filter_out_of_stock", "Out of stock")
+        });
         _stockFilter.SelectedIndex = 0;
         _loading = false;
     }
@@ -199,16 +204,16 @@ public sealed class ProductsForm : Form
         string search = _search.Text.Trim();
         List<Product> products = Database.GetProducts(search, categoryId);
 
-        string stockFilter = _stockFilter.SelectedItem?.ToString() ?? "All stock";
-        if (stockFilter == "In stock") products = products.Where(p => p.StockLevel > 0 && p.StockLevel >= 5).ToList();
-        else if (stockFilter == "Low stock") products = products.Where(p => p.StockLevel > 0 && p.StockLevel < 5).ToList();
-        else if (stockFilter == "Out of stock") products = products.Where(p => p.StockLevel <= 0).ToList();
+        int stockFilterIndex = _stockFilter.SelectedIndex;
+        if (stockFilterIndex == 1) products = products.Where(p => p.StockLevel > 0 && p.StockLevel >= 5).ToList();
+        else if (stockFilterIndex == 2) products = products.Where(p => p.StockLevel > 0 && p.StockLevel < 5).ToList();
+        else if (stockFilterIndex == 3) products = products.Where(p => p.StockLevel <= 0).ToList();
 
         _grid.Rows.Clear();
         foreach (Product p in products)
         {
             decimal margin = p.Price > 0 ? Math.Round((p.Price - p.Cost) / p.Price * 100m, 1) : 0m;
-            int row = _grid.Rows.Add(p.Name, p.Sku, p.Barcode, p.CategoryName, Theme.Money(p.Price), Theme.Money(p.Cost), margin.ToString("0.#") + "%", p.StockLevel.ToString(), StatusText(p), "Edit  Del");
+            int row = _grid.Rows.Add(p.Name, p.Sku, p.Barcode, p.CategoryName, Theme.Money(p.Price), Theme.Money(p.Cost), margin.ToString("0.#") + "%", p.StockLevel.ToString(), StatusText(p), LocaleService.T("products.action_edit", "Edit") + "  " + LocaleService.T("products.action_del", "Del"));
             _grid.Rows[row].Tag = p;
             if (p.StockLevel == 0) _grid.Rows[row].DefaultCellStyle.BackColor = Color.FromArgb(254, 242, 242);
             else if (p.StockLevel < 5) _grid.Rows[row].DefaultCellStyle.BackColor = Color.FromArgb(255, 247, 237);
@@ -224,14 +229,14 @@ public sealed class ProductsForm : Form
         _lowLbl.Text = low.ToString();
         _outLbl.Text = outOf.ToString();
         _valueLbl.Text = Theme.Money(value);
-        _summary.Text = $"{total} product(s) shown | Value {Theme.Money(value)} | Green = In Stock, Orange = Low Stock, Red = Out of Stock";
+        _summary.Text = string.Format(LocaleService.T("products.summary", "{0} product(s) shown | Value {1} | Green = In Stock, Orange = Low Stock, Red = Out of Stock"), total, Theme.Money(value));
     }
 
     private static string StatusText(Product p)
     {
-        if (p.StockLevel == 0) return "Out of Stock";
-        if (p.StockLevel < 5) return "Low Stock";
-        return "In Stock";
+        if (p.StockLevel == 0) return LocaleService.T("products.status_out_of_stock", "Out of Stock");
+        if (p.StockLevel < 5) return LocaleService.T("products.status_low_stock", "Low Stock");
+        return LocaleService.T("products.status_in_stock", "In Stock");
     }
 
     private void GridCellPainting(object sender, DataGridViewCellPaintingEventArgs e)
@@ -259,8 +264,8 @@ public sealed class ProductsForm : Form
         Rectangle right = new Rectangle(e.CellBounds.X + 58, e.CellBounds.Y + 6, 46, 22);
         using (SolidBrush b = new SolidBrush(Theme.PrimarySoft)) e.Graphics.FillRectangle(b, left);
         using (SolidBrush b = new SolidBrush(Color.FromArgb(254, 232, 230))) e.Graphics.FillRectangle(b, right);
-        TextRenderer.DrawText(e.Graphics, "Edit", Theme.TinyFont, left, Theme.Maroon, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
-        TextRenderer.DrawText(e.Graphics, "Del", Theme.TinyFont, right, Theme.Danger, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+        TextRenderer.DrawText(e.Graphics, LocaleService.T("products.edit", "Edit"), Theme.TinyFont, left, Theme.Maroon, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+        TextRenderer.DrawText(e.Graphics, LocaleService.T("products.action_del", "Del"), Theme.TinyFont, right, Theme.Danger, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
     }
 
     private void GridCellMouseClick(object sender, DataGridViewCellMouseEventArgs e)
@@ -290,7 +295,7 @@ public sealed class ProductsForm : Form
     private void EditProduct(object sender, EventArgs e)
     {
         Product p = SelectedProduct();
-        if (p == null) { MessageBox.Show("Select a product first.", "Edit Product", MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
+        if (p == null) { MessageBox.Show(LocaleService.T("products.select_product_edit", "Select a product first."), LocaleService.T("products.edit_product_title", "Edit Product"), MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
         using ProductEditForm dialog = new ProductEditForm(p);
         if (dialog.ShowDialog(this) == DialogResult.OK) { LoadFilters(); LoadProducts(); }
     }
@@ -298,15 +303,15 @@ public sealed class ProductsForm : Form
     private void RestockSelected(object sender, EventArgs e)
     {
         Product p = SelectedProduct();
-        if (p == null) { MessageBox.Show("Select a product first.", "Receive Stock", MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
+        if (p == null) { MessageBox.Show(LocaleService.T("products.select_product_edit", "Select a product first."), LocaleService.T("products.receive_stock_title", "Receive Stock"), MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
         MainForm.Current.OpenChild(new RestockForm(p.Id));
     }
 
     private void DeleteProduct(object sender, EventArgs e)
     {
         Product p = SelectedProduct();
-        if (p == null) { MessageBox.Show("Select a product first.", "Delete Product", MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
-        if (MessageBox.Show($"Delete '{p.Name}'? This cannot be undone.", "Confirm Delete", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
+        if (p == null) { MessageBox.Show(LocaleService.T("products.select_product_edit", "Select a product first."), LocaleService.T("products.delete_product_title", "Delete Product"), MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
+        if (MessageBox.Show(string.Format(LocaleService.T("products.confirm_delete", "Delete '{0}'? This cannot be undone."), p.Name), LocaleService.T("products.confirm_delete_title", "Confirm Delete"), MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
         try
         {
             Database.Execute("DELETE FROM Products WHERE Id=@id", c => c.Parameters.AddWithValue("@id", p.Id));
@@ -315,7 +320,7 @@ public sealed class ProductsForm : Form
         }
         catch (Exception ex)
         {
-            MessageBox.Show("This product cannot be deleted because it is referenced by past transactions.\n\n" + ex.Message, "Referential Integrity", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            MessageBox.Show(LocaleService.T("products.delete_error", "This product cannot be deleted because it is referenced by past transactions.\n\n") + ex.Message, LocaleService.T("products.referential_integrity_title", "Referential Integrity"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
     }
 

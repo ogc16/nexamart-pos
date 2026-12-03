@@ -10,13 +10,13 @@ namespace NexaMartPOS;
 public sealed class StockCountForm : Form
 {
     private readonly DataGridView _grid = new DataGridView();
-    private readonly TextBox _search = Theme.SearchBox("Search product or SKU...");
+    private readonly TextBox _search = Theme.SearchBox(LocaleService.T("stockcount.search_placeholder", "Search product or SKU..."));
     private readonly Label _summary = new Label { Dock = DockStyle.Fill, Font = Theme.SmallFont, ForeColor = Theme.Muted, TextAlign = ContentAlignment.MiddleLeft };
     private List<Product> _products = new();
 
     public StockCountForm()
     {
-        Text = "Stock Count";
+        Text = LocaleService.T("stockcount.title", "Stock Count");
         BackColor = Theme.Background;
         Font = Theme.UiFont;
         Build();
@@ -37,9 +37,9 @@ public sealed class StockCountForm : Form
         t.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 160));
         _search.Dock = DockStyle.Fill; _search.Margin = new Padding(0, 2, 10, 2);
         _search.TextChanged += (s, e) => LoadProducts();
-        Button auto = Theme.ActionButton("Fill System Qty", "restock"); auto.Dock = DockStyle.Fill; auto.AutoSize = false; auto.MinimumSize = Size.Empty; auto.Margin = new Padding(0, 2, 8, 2);
+        Button auto = Theme.ActionButton(LocaleService.T("stockcount.fill_system_qty", "Fill System Qty"), "restock"); auto.Dock = DockStyle.Fill; auto.AutoSize = false; auto.MinimumSize = Size.Empty; auto.Margin = new Padding(0, 2, 8, 2);
         auto.Click += (s, e) => FillSystemCounts();
-        Button post = Theme.ActionButton("Post Count", "save", true); post.Dock = DockStyle.Fill; post.AutoSize = false; post.MinimumSize = Size.Empty; post.Margin = new Padding(0, 2, 0, 2);
+        Button post = Theme.ActionButton(LocaleService.T("stockcount.post_count", "Post Count"), "save", true); post.Dock = DockStyle.Fill; post.AutoSize = false; post.MinimumSize = Size.Empty; post.Margin = new Padding(0, 2, 0, 2);
         post.Click += (s, e) => PostCount();
         t.Controls.Add(_search, 0, 0); t.Controls.Add(auto, 1, 0); t.Controls.Add(post, 2, 0);
         toolbar.Controls.Add(t);
@@ -51,11 +51,11 @@ public sealed class StockCountForm : Form
         _grid.AutoGenerateColumns = false;
         _grid.RowTemplate.Height = 32; _grid.ColumnHeadersHeight = 34;
         _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Id", Visible = false });
-        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Product", HeaderText = "Product", ReadOnly = true, FillWeight = 30 });
-        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Sku", HeaderText = "SKU", ReadOnly = true, Width = 100 });
-        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "System", HeaderText = "System Qty", ReadOnly = true, Width = 100, DefaultCellStyle = new DataGridViewCellStyle { Alignment = DataGridViewContentAlignment.MiddleRight } });
-        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Counted", HeaderText = "Counted Qty", Width = 100 });
-        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Variance", HeaderText = "Variance", ReadOnly = true, Width = 100, DefaultCellStyle = new DataGridViewCellStyle { Alignment = DataGridViewContentAlignment.MiddleRight } });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Product", HeaderText = LocaleService.T("stockcount.col_product", "Product"), ReadOnly = true, FillWeight = 30 });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Sku", HeaderText = LocaleService.T("stockcount.col_sku", "SKU"), ReadOnly = true, Width = 100 });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "System", HeaderText = LocaleService.T("stockcount.col_system_qty", "System Qty"), ReadOnly = true, Width = 100, DefaultCellStyle = new DataGridViewCellStyle { Alignment = DataGridViewContentAlignment.MiddleRight } });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Counted", HeaderText = LocaleService.T("stockcount.col_counted_qty", "Counted Qty"), Width = 100 });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Variance", HeaderText = LocaleService.T("stockcount.col_variance", "Variance"), ReadOnly = true, Width = 100, DefaultCellStyle = new DataGridViewCellStyle { Alignment = DataGridViewContentAlignment.MiddleRight } });
         _grid.CellEndEdit += (s, e) => UpdateVariance(e.RowIndex);
         gridHost.Controls.Add(_grid);
 
@@ -78,7 +78,7 @@ public sealed class StockCountForm : Form
             int i = _grid.Rows.Add(p.Id, p.Name, p.Sku, p.StockLevel, "", "");
             _grid.Rows[i].Tag = p;
         }
-        _summary.Text = _products.Count + " product(s) loaded. Enter counted quantities and post count.";
+        _summary.Text = string.Format(LocaleService.T("stockcount.summary_loaded", "{0} product(s) loaded. Enter counted quantities and post count."), _products.Count);
     }
 
     private void FillSystemCounts()
@@ -111,8 +111,8 @@ public sealed class StockCountForm : Form
             int variance = counted - p.StockLevel;
             if (variance != 0) changes.Add((p, counted, variance));
         }
-        if (changes.Count == 0) { MessageBox.Show("No variances to post. Enter counted quantities first.", "Stock Count", MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
-        if (MessageBox.Show($"Post {changes.Count} stock adjustment(s)?", "Stock Count", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+        if (changes.Count == 0) { MessageBox.Show(LocaleService.T("stockcount.no_variances", "No variances to post. Enter counted quantities first."), LocaleService.T("stockcount.message_caption", "Stock Count"), MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
+        if (MessageBox.Show(string.Format(LocaleService.T("stockcount.confirm_post", "Post {0} stock adjustment(s)?"), changes.Count), LocaleService.T("stockcount.message_caption", "Stock Count"), MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
 
         try
         {
@@ -128,9 +128,9 @@ public sealed class StockCountForm : Form
                 });
                 AuditService.Log("StockCount", p.Id.ToString(), "Adjust", AppSession.CashierName, "Counted=" + counted, afterJson: $"{{\"system\":{p.StockLevel},\"counted\":{counted},\"variance\":{variance}}}");
             }
-            MessageBox.Show("Stock count posted.", "Stock Count", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show(LocaleService.T("stockcount.posted", "Stock count posted."), LocaleService.T("stockcount.message_caption", "Stock Count"), MessageBoxButtons.OK, MessageBoxIcon.Information);
             LoadProducts();
         }
-        catch (Exception ex) { MessageBox.Show(ex.Message, "Stock Count", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+        catch (Exception ex) { MessageBox.Show(ex.Message, LocaleService.T("stockcount.message_caption", "Stock Count"), MessageBoxButtons.OK, MessageBoxIcon.Error); }
     }
 }

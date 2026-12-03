@@ -165,7 +165,7 @@ public sealed class MainForm : Form
         if (child is ReportsForm && !AppSession.IsAdmin)
         {
             child.Dispose();
-            _statusText.Text = "Reports require an Admin sign-in.";
+            _statusText.Text = LocaleService.T("main.reports_admin_only", "Reports require an Admin sign-in.");
             return null;
         }
 
@@ -209,7 +209,7 @@ public sealed class MainForm : Form
         _currentForm = form;
         _pageTitle.Text = form.Text;
         _pageSubtitle.Text = SubtitleFor(form.GetType());
-        _statusText.Text = "Opened: " + form.Text;
+        _statusText.Text = LocaleService.T("main.opened", "Opened: ") + form.Text;
 
         if (_navKeys.TryGetValue(form.GetType(), out string key))
             SetActiveNav(key);
@@ -364,7 +364,7 @@ public sealed class MainForm : Form
             Margin = Padding.Empty,
             Padding = Padding.Empty
         };
-        Button newSale = Theme.ActionButton("+ New Sale", "add", true);
+        Button newSale = Theme.ActionButton(LocaleService.T("main.new_sale", "+ New Sale"), "add", true);
         newSale.Image = null;
         newSale.BackColor = Theme.Maroon;
         newSale.FlatAppearance.BorderColor = Theme.MaroonDark;
@@ -392,7 +392,7 @@ public sealed class MainForm : Form
 
         Button signOut = new Button
         {
-            Text = "Sign out",
+            Text = LocaleService.T("main.sign_out", "Sign out"),
             Font = Theme.SmallFont,
             AutoSize = false,
             Size = new Size(76, 42),
@@ -430,8 +430,8 @@ public sealed class MainForm : Form
     private void RequestSignOut()
     {
         if (MessageBox.Show(
-                "Sign out of NexaMart POS on this terminal?",
-                "Sign out",
+                LocaleService.T("main.sign_out_confirm", "Sign out of NexaMart POS on this terminal?"),
+                LocaleService.T("main.sign_out", "Sign out"),
                 MessageBoxButtons.YesNo,
                 MessageBoxIcon.Question) != DialogResult.Yes)
             return;
@@ -632,7 +632,7 @@ public sealed class MainForm : Form
         }, 0, 0);
         layout.Controls.Add(new Label
         {
-            Text = "Main counter  |  Shift open",
+            Text = LocaleService.T("main.counter_shift_open", "Main counter  |  Shift open"),
             Font = Theme.SmallFont,
             ForeColor = Theme.NavInactive,
             Dock = DockStyle.Fill,
@@ -641,7 +641,7 @@ public sealed class MainForm : Form
         }, 0, 1);
         layout.Controls.Add(new Label
         {
-            Text = "Local SQLite  |  nexamart.db",
+            Text = LocaleService.T("main.local_db_file", "Local SQLite  |  nexamart.db"),
             Font = Theme.SmallFont,
             ForeColor = Theme.NavInactive,
             Dock = DockStyle.Fill,
@@ -693,7 +693,7 @@ public sealed class MainForm : Form
         titleStack.RowStyles.Add(new RowStyle(SizeType.Absolute, 44));
         titleStack.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
-        _pageTitle.Text = "Dashboard";
+        _pageTitle.Text = LocaleService.T("nav.dashboard", "Dashboard");
         _pageTitle.Font = Theme.Sans(21F, FontStyle.Bold);
         _pageTitle.ForeColor = Theme.Ink;
         _pageTitle.AutoSize = false;
@@ -701,7 +701,7 @@ public sealed class MainForm : Form
         _pageTitle.TextAlign = ContentAlignment.MiddleLeft;
         _pageTitle.Margin = Padding.Empty;
 
-        _pageSubtitle.Text = "Today at a glance";
+        _pageSubtitle.Text = LocaleService.T("subtitle.dashboard", "Today at a glance");
         _pageSubtitle.Font = Theme.BodyFont;
         _pageSubtitle.ForeColor = Theme.Muted;
         _pageSubtitle.AutoSize = false;
@@ -758,7 +758,7 @@ public sealed class MainForm : Form
             e.Graphics.DrawLine(pen, 0, 0, bar.Width, 0);
         };
 
-        _statusText.Text = "Ready";
+        _statusText.Text = LocaleService.T("main.ready", "Ready");
         _statusText.Font = Theme.SmallFont;
         _statusText.ForeColor = Theme.Muted;
         _statusText.AutoSize = true;
@@ -771,7 +771,7 @@ public sealed class MainForm : Form
 
         Label database = new Label
         {
-            Text = "Local database  |  SQLite",
+            Text = LocaleService.T("main.local_db", "Local database  |  SQLite"),
             Font = Theme.SmallFont,
             ForeColor = Theme.Muted,
             AutoSize = true,
