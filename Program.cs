@@ -54,6 +54,12 @@ internal static class Program
             return;
         }
 
+        if (captureDirectory == null && !HasAcceptedTerms())
+        {
+            using var agreement = new AgreementForm();
+            if (agreement.ShowDialog() != DialogResult.OK) return;
+        }
+
         using var splash = new SplashScreen();
         splash.Show();
         Application.DoEvents();
@@ -134,6 +140,20 @@ internal static class Program
         catch
         {
             // Logging must never take the app down.
+        }
+    }
+
+    private static bool HasAcceptedTerms()
+    {
+        try
+        {
+            object value = Database.Scalar("SELECT Value FROM Settings WHERE Key='TermsAccepted' LIMIT 1");
+            string text = Convert.ToString(value)?.Trim();
+            return text == "1" || string.Equals(text, "true", StringComparison.OrdinalIgnoreCase);
+        }
+        catch
+        {
+            return false;
         }
     }
 
