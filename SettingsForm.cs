@@ -8,7 +8,7 @@ namespace NexaMartPOS;
 
 public sealed class SettingsForm : Form
 {
-    private readonly ComboBox _language = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.UiFont, Width = 240 };
+    private readonly ComboBox _language = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.UiFont, Width = 240, DisplayMember = "Name" };
     private readonly ComboBox _country = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.UiFont, Width = 240, DisplayMember = "Country" };
     private readonly TextBox _currencySymbol = new TextBox { Font = Theme.UiFont, Width = 160 };
     private readonly TextBox _currencyCode = new TextBox { Font = Theme.UiFont, Width = 160, CharacterCasing = CharacterCasing.Upper };
@@ -105,7 +105,6 @@ public sealed class SettingsForm : Form
             Margin = Padding.Empty
         };
 
-        _language.SelectedIndexChanged += (s, e) => { if (!_loading) LoadCountriesForSelectedLanguage(); };
         _country.SelectedIndexChanged += (s, e) => { if (!_loading) ApplySelectedLocale(); };
 
         Button save = Theme.ActionButton(LocaleService.T("settings.save", "Save Settings"), "save", true);
@@ -128,8 +127,8 @@ public sealed class SettingsForm : Form
 
         layout.Controls.Add(section, 0, 0);
         layout.SetColumnSpan(section, 2);
-        AddRow(layout, 1, LocaleService.T("settings.language", "Language"), _language, LocaleService.T("settings.language_hint", "Available: English, French, Portuguese, Spanish, Chinese."));
-        AddRow(layout, 2, LocaleService.T("settings.country", "Country"), _country, LocaleService.T("settings.country_hint", "Pick the country/region for the selected language."));
+        AddRow(layout, 1, LocaleService.T("settings.language", "Language"), _language, LocaleService.T("settings.language_hint", "App display language. Can be different from your country."));
+        AddRow(layout, 2, LocaleService.T("settings.country", "Country / Region"), _country, LocaleService.T("settings.country_hint", "Sets default currency and date/number format for your region."));
         AddRow(layout, 3, LocaleService.T("settings.currency_symbol", "Currency symbol"), _currencySymbol, LocaleService.T("settings.currency_symbol_hint", "Displayed before amounts, e.g. $, €, £, KSh."));
         AddRow(layout, 4, LocaleService.T("settings.currency_code", "Currency code"), _currencyCode, LocaleService.T("settings.currency_code_hint", "ISO-style code, e.g. USD, EUR, KES."));
         AddRow(layout, 5, LocaleService.T("settings.format_culture", "Format culture"), _cultureValue, LocaleService.T("settings.format_culture_hint", "Date/number culture used for formatting."));
@@ -189,19 +188,19 @@ public sealed class SettingsForm : Form
         _loading = true;
         try
         {
-            string[] languages = LocaleService.AvailableLocales
-                .Select(l => l.Language)
-                .Where(l => !string.IsNullOrWhiteSpace(l))
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .OrderBy(l => LanguageOrder(l)).ThenBy(l => l)
-                .ToArray();
-
             _language.Items.Clear();
-            foreach (string language in languages) _language.Items.Add(language);
+            foreach (UiLanguageOption lang in LocaleService.SupportedUiLanguages)
+                _language.Items.Add(lang);
 
-            LocaleOption current = LocaleService.GetLocale(LocaleService.LocaleCode) ?? LocaleService.AvailableLocales.FirstOrDefault();
-            SelectLanguage(current?.Language);
-            LoadCountriesForSelectedLanguage(current?.Country);
+            LocaleOption[] countries = LocaleService.AvailableLocales
+                .OrderBy(l => l.Country)
+                .ThenBy(l => l.Language)
+                .ToArray();
+            _country.Items.Clear();
+            foreach (LocaleOption locale in countries) _country.Items.Add(locale);
+
+            SelectLanguage(LocaleService.LanguageCode);
+            SelectCountry(LocaleService.LocaleCode);
 
             if (_language.SelectedIndex < 0 && _language.Items.Count > 0) _language.SelectedIndex = 0;
             if (_country.SelectedIndex < 0 && _country.Items.Count > 0) _country.SelectedIndex = 0;
@@ -217,12 +216,13 @@ public sealed class SettingsForm : Form
         SetStatus(LocaleService.T("settings.loaded", "Loaded from local settings and locales folder."), false);
     }
 
-    private void SelectLanguage(string language)
+    private void SelectLanguage(string languageCode)
     {
-        if (string.IsNullOrWhiteSpace(language)) return;
+        if (string.IsNullOrWhiteSpace(languageCode)) return;
         for (int i = 0; i < _language.Items.Count; i++)
         {
-            if (string.Equals(_language.Items[i]?.ToString(), language, StringComparison.OrdinalIgnoreCase))
+            if (_language.Items[i] is UiLanguageOption o &&
+                string.Equals(o.Code, languageCode, StringComparison.OrdinalIgnoreCase))
             {
                 _language.SelectedIndex = i;
                 return;
@@ -230,42 +230,18 @@ public sealed class SettingsForm : Form
         }
     }
 
-    private void LoadCountriesForSelectedLanguage(string preferredCountry = null)
+    private void SelectCountry(string localeCode)
     {
-        string language = _language.SelectedItem?.ToString() ?? string.Empty;
-        LocaleOption[] countries = LocaleService.AvailableLocales
-            .Where(l => string.Equals(l.Language, language, StringComparison.OrdinalIgnoreCase))
-            .OrderBy(l => l.Country)
-            .ToArray();
-
-        _loading = true;
-        try
+        if (string.IsNullOrWhiteSpace(localeCode)) return;
+        for (int i = 0; i < _country.Items.Count; i++)
         {
-            _country.Items.Clear();
-            foreach (LocaleOption locale in countries) _country.Items.Add(locale);
-
-            int selected = -1;
-            if (!string.IsNullOrWhiteSpace(preferredCountry))
+            if (_country.Items[i] is LocaleOption o &&
+                string.Equals(o.Code, localeCode, StringComparison.OrdinalIgnoreCase))
             {
-                for (int i = 0; i < _country.Items.Count; i++)
-                {
-                    if (_country.Items[i] is LocaleOption o && string.Equals(o.Country, preferredCountry, StringComparison.OrdinalIgnoreCase))
-                    {
-                        selected = i;
-                        break;
-                    }
-                }
+                _country.SelectedIndex = i;
+                return;
             }
-
-            if (selected < 0 && _country.Items.Count > 0) selected = 0;
-            _country.SelectedIndex = selected;
         }
-        finally
-        {
-            _loading = false;
-        }
-
-        ApplySelectedLocale();
     }
 
     private void ApplySelectedLocale(bool preserveCurrency = false)
@@ -283,16 +259,19 @@ public sealed class SettingsForm : Form
     {
         try
         {
+            UiLanguageOption language = _language.SelectedItem as UiLanguageOption;
             LocaleOption locale = _country.SelectedItem as LocaleOption;
             string symbol = (_currencySymbol.Text ?? string.Empty).Trim();
             string code = (_currencyCode.Text ?? string.Empty).Trim().ToUpperInvariant();
 
-            if (locale == null) { SetStatus(LocaleService.T("settings.err.select_locale", "Select a language and country."), true); return; }
+            if (language == null) { SetStatus(LocaleService.T("settings.err.select_language", "Select a language."), true); return; }
+            if (locale == null) { SetStatus(LocaleService.T("settings.err.select_locale", "Select a country/region."), true); return; }
             if (string.IsNullOrWhiteSpace(symbol)) { SetStatus(LocaleService.T("settings.err.currency_symbol", "Currency symbol is required."), true); return; }
             if (string.IsNullOrWhiteSpace(code)) { SetStatus(LocaleService.T("settings.err.currency_code", "Currency code is required."), true); return; }
 
             LocaleService.SaveSettings(new[]
             {
+                new KeyValuePair<string, string>("AppLanguage", language.Code),
                 new KeyValuePair<string, string>("Locale", locale.Code),
                 new KeyValuePair<string, string>("CurrencySymbol", symbol),
                 new KeyValuePair<string, string>("CurrencyCode", code)

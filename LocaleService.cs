@@ -18,6 +18,7 @@ public static class LocaleService
     private static CultureInfo _culture = ResolveFallbackCulture("en-KE");
     private static IReadOnlyList<LocaleOption> _locales = Array.Empty<LocaleOption>();
     private static Dictionary<string, string> _strings = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+    private static string _explicitLanguageCode;
     public static event Action SettingsChanged;
     public static string LanguageCode { get; private set; } = "en";
 
@@ -70,6 +71,7 @@ public static class LocaleService
 
     public static void Reload()
     {
+        _explicitLanguageCode = null;
         LoadLocales();
         ApplyLocalePreset(LocaleCode, applyCurrency: false);
 
@@ -89,10 +91,10 @@ public static class LocaleService
         }
 
         ApplyLocalePreset(LocaleCode, applyCurrency: false);
-        // Re-apply currency settings from DB if they were explicitly set.
+        // Re-apply explicit UI language and currency settings from DB.
         try
         {
-            DataTable table = Database.Query("SELECT Key, Value FROM Settings WHERE Key IN ('CurrencySymbol','CurrencyCode')");
+            DataTable table = Database.Query("SELECT Key, Value FROM Settings WHERE Key IN ('AppLanguage','Language','CurrencySymbol','CurrencyCode')");
             foreach (DataRow row in table.Rows)
                 Apply(Convert.ToString(row["Key"]) ?? string.Empty, Convert.ToString(row["Value"]) ?? string.Empty);
         }
@@ -142,8 +144,19 @@ public static class LocaleService
             case "Phone":
                 Phone = value?.Trim() ?? string.Empty;
                 break;
-            case "Locale":
+            case "AppLanguage":
+                ApplyLanguage(value);
+                break;
             case "Language":
+                if (IsSupportedLanguageCode(value))
+                    ApplyLanguage(value);
+                else if (!string.IsNullOrWhiteSpace(value))
+                {
+                    LocaleCode = value.Trim();
+                    ApplyLocalePreset(LocaleCode, applyCurrency: false);
+                }
+                break;
+            case "Locale":
             case "Culture":
                 if (!string.IsNullOrWhiteSpace(value))
                 {
@@ -190,14 +203,56 @@ public static class LocaleService
         LocaleOption locale = GetLocale(code);
         if (locale == null) return;
         LocaleCode = locale.Code;
-        LanguageCode = ResolveLanguageCode(locale);
+        if (string.IsNullOrWhiteSpace(_explicitLanguageCode))
+        {
+            LanguageCode = ResolveLanguageCode(locale);
+            LoadLanguageStrings(LanguageCode);
+        }
         _culture = ResolveFallbackCulture(locale.Culture);
-        LoadLanguageStrings(LanguageCode);
         if (applyCurrency)
         {
             CurrencySymbol = locale.CurrencySymbol;
             CurrencyCode = locale.CurrencyCode;
         }
+    }
+
+    private static void ApplyLanguage(string value)
+    {
+        string code = NormalizeLanguageCode(value);
+        if (string.IsNullOrWhiteSpace(code)) return;
+        _explicitLanguageCode = code;
+        LanguageCode = code;
+        LoadLanguageStrings(LanguageCode);
+    }
+
+    public static IReadOnlyList<UiLanguageOption> SupportedUiLanguages { get; } = new[]
+    {
+        new UiLanguageOption("en", "English"),
+        new UiLanguageOption("fr", "French"),
+        new UiLanguageOption("pt", "Portuguese"),
+        new UiLanguageOption("es", "Spanish"),
+        new UiLanguageOption("zh", "Chinese")
+    };
+
+    public static bool IsSupportedLanguageCode(string value)
+    {
+        string code = NormalizeLanguageCode(value);
+        return !string.IsNullOrWhiteSpace(code);
+    }
+
+    private static string NormalizeLanguageCode(string value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return null;
+        string v = value.Trim().ToLowerInvariant();
+        return v switch
+        {
+            "en" or "english" => "en",
+            "fr" or "french" or "francais" or "français" => "fr",
+            "pt" or "portuguese" or "portugues" or "português" => "pt",
+            "es" or "spanish" or "espanol" or "español" => "es",
+            "zh" or "chinese" => "zh",
+            _ => null
+        };
     }
 
     private static void LoadLocales()
@@ -348,4 +403,17 @@ public sealed class LocaleOption
             return Language + " (" + Country + ")";
         return string.IsNullOrWhiteSpace(Name) ? Code : Name;
     }
+}
+
+public sealed class UiLanguageOption
+{
+    public UiLanguageOption(string code, string name)
+    {
+        Code = code;
+        Name = name;
+    }
+
+    public string Code { get; }
+    public string Name { get; }
+    public override string ToString() => Name;
 }
