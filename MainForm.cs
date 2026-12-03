@@ -68,6 +68,7 @@ public sealed class MainForm : Form
 
     private bool _collapsed = false;
     private TableLayoutPanel _root;
+    private Form _currentForm;
     public bool SignOutRequested { get; private set; }
     public MainForm(string captureDirectory = null)
     {
@@ -83,12 +84,48 @@ public sealed class MainForm : Form
         DoubleBuffered = true;
 
         BuildShell();
+        LocaleService.SettingsChanged += OnLocaleSettingsChanged;
+        FormClosed += (s, e) => LocaleService.SettingsChanged -= OnLocaleSettingsChanged;
 
         if (_captureDirectory != null)
         {
             Directory.CreateDirectory(_captureDirectory);
             SetCaptureMode();
         }
+    }
+
+    private void OnLocaleSettingsChanged()
+    {
+        if (IsDisposed) return;
+        if (InvokeRequired) { BeginInvoke(new Action(OnLocaleSettingsChanged)); return; }
+
+        Type currentType = _currentForm?.GetType();
+        List<Form> forms = _openForms.Values.ToList();
+        foreach (Form form in forms)
+        {
+            _contentHost.Controls.Remove(form);
+            form.Dispose();
+        }
+        _openForms.Clear();
+        _currentForm = null;
+
+        if (currentType != null)
+        {
+            if (currentType == typeof(SettingsForm)) OpenChild<SettingsForm>();
+            else if (currentType == typeof(DashboardForm)) OpenChild<DashboardForm>();
+            else if (currentType == typeof(POSForm)) OpenChild<POSForm>();
+            else if (currentType == typeof(ProductsForm)) OpenChild<ProductsForm>();
+            else if (currentType == typeof(CustomersForm)) OpenChild<CustomersForm>();
+            else if (currentType == typeof(TransactionsForm)) OpenChild<TransactionsForm>();
+            else if (currentType == typeof(ReportsForm)) OpenChild<ReportsForm>();
+            else if (currentType == typeof(RestockForm)) OpenChild<RestockForm>();
+            else if (currentType == typeof(ShiftForm)) OpenChild<ShiftForm>();
+            else if (currentType == typeof(PromotionsForm)) OpenChild<PromotionsForm>();
+            else if (currentType == typeof(StockCountForm)) OpenChild<StockCountForm>();
+            else OpenChild<POSForm>();
+        }
+
+        _statusText.Text = "Locale settings applied.";
     }
 
     public Form OpenChild<T>() where T : Form, new()
@@ -144,6 +181,7 @@ public sealed class MainForm : Form
         form.Show();
         form.BringToFront();
         form.Activate();
+        _currentForm = form;
         _pageTitle.Text = form.Text;
         _pageSubtitle.Text = _subtitles.TryGetValue(form.GetType(), out string subtitle)
             ? subtitle

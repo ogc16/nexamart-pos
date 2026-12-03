@@ -299,7 +299,7 @@ public sealed class SettingsForm : Form
             });
 
             LoadSettings();
-            SetStatus("Settings saved. Reopen screens to see updated formatting everywhere.", false);
+            SetStatus("Settings saved and applied.", false);
         }
         catch (Exception ex)
         {
