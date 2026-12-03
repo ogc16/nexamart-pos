@@ -191,7 +191,7 @@ public sealed class MainForm : Form
         _clockTimer.Start();
         UpdateClock();
 
-        OpenChild<DashboardForm>();
+        OpenChild<POSForm>();
     }
 
     private Panel BuildAppBar()
