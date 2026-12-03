@@ -65,6 +65,7 @@ public sealed class TransactionsForm : Form
     private Control BuildStats()
     {
         TableLayoutPanel panel = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 1, Padding = new Padding(16, 12, 16, 0), Margin = Padding.Empty };
+        panel.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.33f));
         panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.33f));
         panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.34f));
@@ -78,14 +79,14 @@ public sealed class TransactionsForm : Form
     {
         Panel bar = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Padding = new Padding(16, 10, 16, 10), Margin = new Padding(16, 0, 16, 12) };
         TableLayoutPanel layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 9, RowCount = 1, Margin = Padding.Empty };
-        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 44));
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 50));
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 140));
-        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 24));
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 30));
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 140));
-        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 100));
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 84));
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 100));
-        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 100));
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 88));
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 92));
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 100));
 
         Label fromL = Cap("From"); Label toL = Cap("To"); toL.TextAlign = ContentAlignment.MiddleCenter;
@@ -105,8 +106,8 @@ public sealed class TransactionsForm : Form
         return bar;
     }
 
-    private static Label Cap(string t) => new Label { Text = t, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, ForeColor = Theme.Muted, Font = Theme.SmallFont };
-    private static Button MkBtn(string text, bool primary) { Button b = Theme.ActionButton(text, primary ? "delete" : "product", primary); b.Dock = DockStyle.Fill; b.AutoSize = false; b.MinimumSize = Size.Empty; b.Margin = new Padding(0, 2, 6, 2); return b; }
+    private static Label Cap(string t) => new Label { Text = t, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, ForeColor = Theme.Muted, Font = Theme.SmallFont, Margin = Padding.Empty };
+    private static Button MkBtn(string text, bool primary) { Button b = Theme.ActionButton(text, primary ? "delete" : "product", primary); b.Image = null; b.Padding = new Padding(4); b.TextAlign = ContentAlignment.MiddleCenter; b.Dock = DockStyle.Fill; b.AutoSize = false; b.MinimumSize = Size.Empty; b.Margin = new Padding(0, 2, 6, 2); return b; }
 
     private Control BuildBody()
     {
