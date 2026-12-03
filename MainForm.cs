@@ -77,11 +77,12 @@ public sealed class MainForm : Form
         _captureDirectory = captureDirectory;
 
         Text = "NexaMart POS";
+        Icon = Theme.AppIcon;
         WindowState = FormWindowState.Maximized;
         MinimumSize = new Size(1024, 680);
         Font = Theme.BodyFont;
         BackColor = Theme.Background;
-        ShowIcon = false;
+        ShowIcon = true;
         DoubleBuffered = true;
 
         BuildShell();

@@ -12,6 +12,7 @@ public class SplashScreen : Form
         this.StartPosition = FormStartPosition.CenterScreen;
         this.BackColor = Theme.Background;
         this.TopMost = true;
+        this.Icon = Theme.AppIcon;
 
         var label = new Label
         {

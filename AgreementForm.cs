@@ -16,6 +16,7 @@ public sealed class AgreementForm : Form
         ClientSize = new Size(760, 640);
         BackColor = Theme.Background;
         Font = Theme.UiFont;
+        Icon = Theme.AppIcon;
 
         Controls.Add(BuildFooter());
         Controls.Add(BuildBody());
