@@ -186,3 +186,13 @@ public class RefundRecord
     public string RefundMethod { get; set; } = "Original";
     public DateTime CreatedAt { get; set; }
 }
+
+public class UserAccount
+{
+    public int Id { get; set; }
+    public string Username { get; set; } = string.Empty;
+    public string DisplayName { get; set; } = string.Empty;
+    public string Role { get; set; } = "Cashier";
+    public bool IsActive { get; set; } = true;
+    public DateTime? LastLoginAt { get; set; }
+}

@@ -39,6 +39,7 @@ public static class Database
 
         ApplyMigrations(connection);
         SeedIfEmpty(connection);
+        AuthService.EnsureSeedUsers();
     }
 
     private static void ApplyMigrations(SqliteConnection connection)
@@ -56,6 +57,10 @@ public static class Database
                 // Idempotent migration: column/table already exists or not applicable.
             }
         }
+
+        // Users: an early build created a PasswordHash table. Upgrade it in place
+        // to the PIN-based schema without losing accounts.
+        EnsureUsersSchema(connection);
 
         // Product/catalog extensions
         TryExecute("ALTER TABLE Products ADD COLUMN Barcode TEXT NOT NULL DEFAULT '';");
@@ -131,6 +136,91 @@ public static class Database
         TryExecute("INSERT OR IGNORE INTO Registers(Id, Name, Location, IsActive) VALUES(1, 'Register 1', 'Front Counter', 1);");
         TryExecute(@"INSERT OR IGNORE INTO Shifts(Id, RegisterId, Cashier, OpenedAt, OpeningFloat, Status)
                      VALUES(1, 1, 'System', datetime('now','localtime'), 0, 'Closed');");
+    }
+
+    private static void EnsureUsersSchema(SqliteConnection connection)
+    {
+        bool exists;
+        using (SqliteCommand command = connection.CreateCommand())
+        {
+            command.CommandText = "SELECT 1 FROM sqlite_master WHERE type='table' AND name='Users'";
+            exists = command.ExecuteScalar() != null;
+        }
+        if (!exists) return;
+
+        HashSet<string> columns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        using (SqliteCommand command = connection.CreateCommand())
+        {
+            command.CommandText = "PRAGMA table_info(Users);";
+            using SqliteDataReader reader = command.ExecuteReader();
+            while (reader.Read()) columns.Add(reader.GetString(1));
+        }
+
+        bool current = columns.Contains("DisplayName")
+            && columns.Contains("PinHash")
+            && columns.Contains("Role")
+            && columns.Contains("LastLoginAt")
+            && !columns.Contains("PasswordHash");
+        if (current) return;
+
+        string pinSource = columns.Contains("PinHash") ? "PinHash"
+            : columns.Contains("PasswordHash") ? "PasswordHash"
+            : "''";
+        string displaySource = columns.Contains("DisplayName") ? "DisplayName" : "Username";
+        string roleSource = columns.Contains("Role") ? "Role" : "'Cashier'";
+        string lastLoginSource = columns.Contains("LastLoginAt") ? "LastLoginAt" : "''";
+        string activeSource = columns.Contains("IsActive") ? "IsActive" : "1";
+        string createdSource = columns.Contains("CreatedAt") ? "CreatedAt" : "datetime('now','localtime')";
+
+        using SqliteTransaction transaction = connection.BeginTransaction();
+        try
+        {
+            using (SqliteCommand command = connection.CreateCommand())
+            {
+                command.Transaction = transaction;
+                command.CommandText = @"CREATE TABLE Users_new (
+                    Id          INTEGER PRIMARY KEY AUTOINCREMENT,
+                    Username    TEXT    NOT NULL UNIQUE,
+                    DisplayName TEXT    NOT NULL DEFAULT '',
+                    PinHash     TEXT    NOT NULL,
+                    Role        TEXT    NOT NULL DEFAULT 'Cashier',
+                    IsActive    INTEGER NOT NULL DEFAULT 1,
+                    LastLoginAt TEXT    NOT NULL DEFAULT '',
+                    CreatedAt   TEXT    NOT NULL
+                );";
+                command.ExecuteNonQuery();
+            }
+
+            using (SqliteCommand command = connection.CreateCommand())
+            {
+                command.Transaction = transaction;
+                command.CommandText = $@"INSERT INTO Users_new(Id, Username, DisplayName, PinHash, Role, IsActive, LastLoginAt, CreatedAt)
+                    SELECT Id, Username, {displaySource}, {pinSource}, {roleSource}, {activeSource}, {lastLoginSource}, {createdSource}
+                    FROM Users;";
+                command.ExecuteNonQuery();
+            }
+
+            using (SqliteCommand command = connection.CreateCommand())
+            {
+                command.Transaction = transaction;
+                command.CommandText = "DROP TABLE Users; ALTER TABLE Users_new RENAME TO Users;";
+                command.ExecuteNonQuery();
+            }
+
+            using (SqliteCommand command = connection.CreateCommand())
+            {
+                command.Transaction = transaction;
+                command.CommandText = "CREATE INDEX IF NOT EXISTS idx_users_username ON Users(Username);";
+                command.ExecuteNonQuery();
+            }
+
+            transaction.Commit();
+        }
+        catch
+        {
+            transaction.Rollback();
+            throw;
+        }
     }
 
     public static DataTable Query(string sql, Action<SqliteCommand> bind = null)
