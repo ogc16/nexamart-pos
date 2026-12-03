@@ -40,20 +40,21 @@ public sealed class MainForm : Form
         [typeof(StockCountForm)] = "stockcount",
         [typeof(SettingsForm)] = "settings"
     };
-    private readonly Dictionary<Type, string> _subtitles = new Dictionary<Type, string>
+    private string SubtitleFor(Type type)
     {
-        [typeof(DashboardForm)] = "Today at a glance",
-        [typeof(POSForm)] = "Scan, choose, and complete a sale without leaving the counter",
-        [typeof(ProductsForm)] = "Catalogue, categories, pricing, and stock levels",
-        [typeof(CustomersForm)] = "Customer records and their purchase history",
-        [typeof(TransactionsForm)] = "Search past sales, inspect lines, and reopen receipts",
-        [typeof(ReportsForm)] = "Operational reports built from the live database",
-        [typeof(RestockForm)] = "Receive a supplier delivery and keep the stock trail clean",
-        [typeof(ShiftForm)] = "Open/close shifts, cash drawer, and X/Z reports",
-        [typeof(PromotionsForm)] = "Manage product promotions and specials",
-        [typeof(StockCountForm)] = "Count physical stock and post variances",
-        [typeof(SettingsForm)] = "Language, currency, and terminal formatting"
-    };
+        if (type == typeof(DashboardForm)) return LocaleService.T("subtitle.dashboard", "Today at a glance");
+        if (type == typeof(POSForm)) return LocaleService.T("subtitle.pos", "Scan, choose, and complete a sale without leaving the counter");
+        if (type == typeof(ProductsForm)) return LocaleService.T("subtitle.products", "Catalogue, categories, pricing, and stock levels");
+        if (type == typeof(CustomersForm)) return LocaleService.T("subtitle.customers", "Customer records and their purchase history");
+        if (type == typeof(TransactionsForm)) return LocaleService.T("subtitle.sales", "Search past sales, inspect lines, and reopen receipts");
+        if (type == typeof(ReportsForm)) return LocaleService.T("subtitle.reports", "Operational reports built from the live database");
+        if (type == typeof(RestockForm)) return LocaleService.T("subtitle.restock", "Receive a supplier delivery and keep the stock trail clean");
+        if (type == typeof(ShiftForm)) return LocaleService.T("subtitle.shifts", "Open/close shifts, cash drawer, and X/Z reports");
+        if (type == typeof(PromotionsForm)) return LocaleService.T("subtitle.promotions", "Manage product promotions and specials");
+        if (type == typeof(StockCountForm)) return LocaleService.T("subtitle.stockcount", "Count physical stock and post variances");
+        if (type == typeof(SettingsForm)) return LocaleService.T("subtitle.settings", "Language, currency, and terminal formatting");
+        return LocaleService.T("subtitle.default", "NexaMart retail workspace");
+    }
 
     private readonly Timer _clockTimer = new Timer();
     private readonly string _captureDirectory;
@@ -99,6 +100,8 @@ public sealed class MainForm : Form
         if (IsDisposed) return;
         if (InvokeRequired) { BeginInvoke(new Action(OnLocaleSettingsChanged)); return; }
 
+        RefreshNavLabels();
+
         Type currentType = _currentForm?.GetType();
         List<Form> forms = _openForms.Values.ToList();
         foreach (Form form in forms)
@@ -125,7 +128,29 @@ public sealed class MainForm : Form
             else OpenChild<POSForm>();
         }
 
-        _statusText.Text = "Locale settings applied.";
+        _statusText.Text = LocaleService.T("status.locale_applied", "Locale settings applied.");
+    }
+
+    private void RefreshNavLabels()
+    {
+        void Set(string key, string textKey, string fallback)
+        {
+            if (_navButtons.TryGetValue(key, out Button b)) b.Text = "  " + LocaleService.T(textKey, fallback);
+        }
+
+        Set("dashboard", "nav.dashboard", "Dashboard");
+        Set("pos", "nav.pos", "New Sale");
+        Set("products", "nav.products", "Products");
+        Set("customers", "nav.customers", "Customers");
+        Set("sales", "nav.sales", "Sales History");
+        Set("reports", "nav.reports", "Reports");
+        Set("restock", "nav.restock", "Receive Stock");
+        Set("shifts", "nav.shifts", "Shifts / Drawer");
+        Set("promotions", "nav.promotions", "Promotions");
+        Set("stockcount", "nav.stockcount", "Stock Count");
+        Set("settings", "nav.settings", "Settings");
+        Set("help", "nav.userguide", "User Guide");
+        Set("exit", "nav.exit", "Exit");
     }
 
     public Form OpenChild<T>() where T : Form, new()
@@ -183,9 +208,7 @@ public sealed class MainForm : Form
         form.Activate();
         _currentForm = form;
         _pageTitle.Text = form.Text;
-        _pageSubtitle.Text = _subtitles.TryGetValue(form.GetType(), out string subtitle)
-            ? subtitle
-            : "NexaMart retail workspace";
+        _pageSubtitle.Text = SubtitleFor(form.GetType());
         _statusText.Text = "Opened: " + form.Text;
 
         if (_navKeys.TryGetValue(form.GetType(), out string key))
@@ -447,26 +470,26 @@ public sealed class MainForm : Form
             Padding = Padding.Empty
         };
 
-        nav.Controls.Add(NavSection("Workspace", 8));
-        nav.Controls.Add(NavItem("dashboard", "Dashboard", "dashboard", (s, e) => OpenChild<DashboardForm>()));
-        nav.Controls.Add(NavItem("pos", "New Sale", "sale", (s, e) => OpenChild<POSForm>()));
-        nav.Controls.Add(NavItem("products", "Products", "product", (s, e) => OpenChild<ProductsForm>()));
-        nav.Controls.Add(NavItem("customers", "Customers", "customer", (s, e) => OpenChild<CustomersForm>()));
-        nav.Controls.Add(NavItem("sales", "Sales History", "receipt", (s, e) => OpenChild<TransactionsForm>()));
-        Button reportsNav = NavItem("reports", "Reports", "report", (s, e) => OpenChild<ReportsForm>());
+        nav.Controls.Add(NavSection(LocaleService.T("nav.workspace", "Workspace"), 8));
+        nav.Controls.Add(NavItem("dashboard", LocaleService.T("nav.dashboard", "Dashboard"), "dashboard", (s, e) => OpenChild<DashboardForm>()));
+        nav.Controls.Add(NavItem("pos", LocaleService.T("nav.pos", "New Sale"), "sale", (s, e) => OpenChild<POSForm>()));
+        nav.Controls.Add(NavItem("products", LocaleService.T("nav.products", "Products"), "product", (s, e) => OpenChild<ProductsForm>()));
+        nav.Controls.Add(NavItem("customers", LocaleService.T("nav.customers", "Customers"), "customer", (s, e) => OpenChild<CustomersForm>()));
+        nav.Controls.Add(NavItem("sales", LocaleService.T("nav.sales", "Sales History"), "receipt", (s, e) => OpenChild<TransactionsForm>()));
+        Button reportsNav = NavItem("reports", LocaleService.T("nav.reports", "Reports"), "report", (s, e) => OpenChild<ReportsForm>());
         reportsNav.Visible = AppSession.IsAdmin;
         nav.Controls.Add(reportsNav);
 
-        nav.Controls.Add(NavSection("Inventory", 18));
-        nav.Controls.Add(NavItem("restock", "Receive Stock", "restock", (s, e) => OpenChild<RestockForm>()));
-        nav.Controls.Add(NavItem("shifts", "Shifts / Drawer", "report", (s, e) => OpenChild<ShiftForm>()));
-        nav.Controls.Add(NavItem("promotions", "Promotions", "add", (s, e) => OpenChild<PromotionsForm>()));
-        nav.Controls.Add(NavItem("stockcount", "Stock Count", "restock", (s, e) => OpenChild<StockCountForm>()));
+        nav.Controls.Add(NavSection(LocaleService.T("nav.inventory", "Inventory"), 18));
+        nav.Controls.Add(NavItem("restock", LocaleService.T("nav.restock", "Receive Stock"), "restock", (s, e) => OpenChild<RestockForm>()));
+        nav.Controls.Add(NavItem("shifts", LocaleService.T("nav.shifts", "Shifts / Drawer"), "report", (s, e) => OpenChild<ShiftForm>()));
+        nav.Controls.Add(NavItem("promotions", LocaleService.T("nav.promotions", "Promotions"), "add", (s, e) => OpenChild<PromotionsForm>()));
+        nav.Controls.Add(NavItem("stockcount", LocaleService.T("nav.stockcount", "Stock Count"), "restock", (s, e) => OpenChild<StockCountForm>()));
 
-        nav.Controls.Add(NavSection("Support", 18));
-        nav.Controls.Add(NavItem("settings", "Settings", "settings", (s, e) => OpenChild<SettingsForm>()));
-        nav.Controls.Add(NavItem("help", "User Guide", "help", (s, e) => new HelpForm().ShowDialog(this)));
-        nav.Controls.Add(NavItem("exit", "Exit", "exit", (s, e) => Close()));
+        nav.Controls.Add(NavSection(LocaleService.T("nav.support", "Support"), 18));
+        nav.Controls.Add(NavItem("settings", LocaleService.T("nav.settings", "Settings"), "settings", (s, e) => OpenChild<SettingsForm>()));
+        nav.Controls.Add(NavItem("help", LocaleService.T("nav.userguide", "User Guide"), "help", (s, e) => new HelpForm().ShowDialog(this)));
+        nav.Controls.Add(NavItem("exit", LocaleService.T("nav.exit", "Exit"), "exit", (s, e) => Close()));
         layout.Controls.Add(nav, 0, 1);
 
         layout.Controls.Add(BuildSidebarFooter(), 0, 2);

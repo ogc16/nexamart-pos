@@ -17,7 +17,9 @@ public static class LocaleService
 {
     private static CultureInfo _culture = ResolveFallbackCulture("en-KE");
     private static IReadOnlyList<LocaleOption> _locales = Array.Empty<LocaleOption>();
+    private static Dictionary<string, string> _strings = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
     public static event Action SettingsChanged;
+    public static string LanguageCode { get; private set; } = "en";
 
     public static string ShopName { get; private set; } = "NexaMart";
     public static string TaxId { get; private set; } = "00000000";
@@ -58,6 +60,13 @@ public static class LocaleService
     public static string FormatTime(DateTime value) => value.ToString("HH:mm:ss", _culture);
 
     public static string FormatQuantity(int value) => value.ToString("N0", _culture);
+
+    public static string T(string key, string fallback = "")
+    {
+        if (string.IsNullOrWhiteSpace(key)) return fallback ?? string.Empty;
+        if (_strings.TryGetValue(key, out string value) && !string.IsNullOrWhiteSpace(value)) return value;
+        return fallback ?? key;
+    }
 
     public static void Reload()
     {
@@ -181,7 +190,9 @@ public static class LocaleService
         LocaleOption locale = GetLocale(code);
         if (locale == null) return;
         LocaleCode = locale.Code;
+        LanguageCode = ResolveLanguageCode(locale);
         _culture = ResolveFallbackCulture(locale.Culture);
+        LoadLanguageStrings(LanguageCode);
         if (applyCurrency)
         {
             CurrencySymbol = locale.CurrencySymbol;
@@ -250,8 +261,61 @@ public static class LocaleService
 
         if (string.IsNullOrWhiteSpace(option.Language)) option.Language = option.Culture;
         if (string.IsNullOrWhiteSpace(option.Country)) option.Country = option.Code;
+        if (string.IsNullOrWhiteSpace(option.LanguageCode)) option.LanguageCode = ResolveLanguageCode(option);
         if (string.IsNullOrWhiteSpace(option.Name)) option.Name = option.Language + " (" + option.Country + ")";
         return option;
+    }
+
+    private static string ResolveLanguageCode(LocaleOption option)
+    {
+        if (option == null) return "en";
+        if (!string.IsNullOrWhiteSpace(option.LanguageCode)) return option.LanguageCode.Trim().ToLowerInvariant();
+        string language = (option.Language ?? string.Empty).Trim().ToLowerInvariant();
+        return language switch
+        {
+            "english" => "en",
+            "french" => "fr",
+            "portuguese" => "pt",
+            "spanish" => "es",
+            "chinese" => "zh",
+            _ => (option.Culture ?? "en").Split('-', '_')[0].ToLowerInvariant()
+        };
+    }
+
+    private static void LoadLanguageStrings(string languageCode)
+    {
+        Dictionary<string, string> strings = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        string code = string.IsNullOrWhiteSpace(languageCode) ? "en" : languageCode.Trim().ToLowerInvariant();
+        string[] candidates =
+        {
+            Path.Combine(AppContext.BaseDirectory, "locales", "languages", code + ".json"),
+            Path.Combine(AppContext.BaseDirectory, "locales", "lang", code + ".json")
+        };
+
+        foreach (string path in candidates)
+        {
+            if (!File.Exists(path)) continue;
+            try
+            {
+                string json = File.ReadAllText(path);
+                Dictionary<string, string> parsed = JsonSerializer.Deserialize<Dictionary<string, string>>(json, new JsonSerializerOptions
+                {
+                    PropertyNameCaseInsensitive = true
+                });
+                if (parsed == null) continue;
+                foreach (KeyValuePair<string, string> pair in parsed)
+                {
+                    if (!string.IsNullOrWhiteSpace(pair.Key)) strings[pair.Key.Trim()] = pair.Value ?? string.Empty;
+                }
+                break;
+            }
+            catch
+            {
+                // Keep defaults/fallbacks when a language file is malformed.
+            }
+        }
+
+        _strings = strings;
     }
 
     private static CultureInfo ResolveFallbackCulture(string name)
@@ -272,6 +336,7 @@ public sealed class LocaleOption
     public string Code { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
     public string Language { get; set; } = string.Empty;
+    public string LanguageCode { get; set; } = string.Empty;
     public string Country { get; set; } = string.Empty;
     public string Culture { get; set; } = string.Empty;
     public string CurrencySymbol { get; set; } = string.Empty;

@@ -18,7 +18,7 @@ public sealed class SettingsForm : Form
 
     public SettingsForm()
     {
-        Text = "Settings";
+        Text = LocaleService.T("settings.title", "Settings");
         BackColor = Theme.Background;
         Dock = DockStyle.Fill;
         Padding = new Padding(0);
@@ -49,7 +49,7 @@ public sealed class SettingsForm : Form
         Panel header = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Background, Padding = new Padding(16, 12, 16, 0) };
         Label title = new Label
         {
-            Text = "Settings",
+            Text = LocaleService.T("settings.title", "Settings"),
             Font = Theme.Sans(20F, FontStyle.Bold),
             ForeColor = Theme.Ink,
             AutoSize = true,
@@ -57,7 +57,7 @@ public sealed class SettingsForm : Form
         };
         Label subtitle = new Label
         {
-            Text = "Configure language, country, currency, and local formatting for this terminal.",
+            Text = LocaleService.T("settings.subtitle", "Configure language, country, currency, and local formatting for this terminal."),
             Font = Theme.SmallFont,
             ForeColor = Theme.Muted,
             AutoSize = true,
@@ -97,7 +97,7 @@ public sealed class SettingsForm : Form
 
         Label section = new Label
         {
-            Text = "LOCALE & CURRENCY",
+            Text = LocaleService.T("settings.section.locale_currency", "LOCALE & CURRENCY"),
             Font = Theme.SectionFont,
             ForeColor = Theme.Muted,
             Dock = DockStyle.Fill,
@@ -108,19 +108,19 @@ public sealed class SettingsForm : Form
         _language.SelectedIndexChanged += (s, e) => { if (!_loading) LoadCountriesForSelectedLanguage(); };
         _country.SelectedIndexChanged += (s, e) => { if (!_loading) ApplySelectedLocale(); };
 
-        Button save = Theme.ActionButton("Save Settings", "save", true);
+        Button save = Theme.ActionButton(LocaleService.T("settings.save", "Save Settings"), "save", true);
         save.AutoSize = false;
         save.Width = 160;
         save.Height = 40;
         save.Margin = new Padding(0, 8, 0, 0);
         save.Click += (s, e) => Save();
 
-        Button reload = Theme.ActionButton("Reload", "refresh", false);
+        Button reload = Theme.ActionButton(LocaleService.T("settings.reload", "Reload"), "refresh", false);
         reload.AutoSize = false;
         reload.Width = 120;
         reload.Height = 40;
         reload.Margin = new Padding(8, 8, 0, 0);
-        reload.Click += (s, e) => { LocaleService.Reload(); LoadSettings(); SetStatus("Settings reloaded from database.", false); };
+        reload.Click += (s, e) => { LocaleService.Reload(); LoadSettings(); SetStatus(LocaleService.T("settings.reloaded", "Settings reloaded from database."), false); };
 
         FlowLayoutPanel actions = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.LeftToRight, WrapContents = false, Margin = Padding.Empty };
         actions.Controls.Add(save);
@@ -128,11 +128,11 @@ public sealed class SettingsForm : Form
 
         layout.Controls.Add(section, 0, 0);
         layout.SetColumnSpan(section, 2);
-        AddRow(layout, 1, "Language", _language, "Available: English, French, Portuguese, Spanish, Chinese.");
-        AddRow(layout, 2, "Country", _country, "Pick the country/region for the selected language.");
-        AddRow(layout, 3, "Currency symbol", _currencySymbol, "Displayed before amounts, e.g. $, €, £, KSh.");
-        AddRow(layout, 4, "Currency code", _currencyCode, "ISO-style code, e.g. USD, EUR, KES.");
-        AddRow(layout, 5, "Format culture", _cultureValue, "Date/number culture used for formatting.");
+        AddRow(layout, 1, LocaleService.T("settings.language", "Language"), _language, LocaleService.T("settings.language_hint", "Available: English, French, Portuguese, Spanish, Chinese."));
+        AddRow(layout, 2, LocaleService.T("settings.country", "Country"), _country, LocaleService.T("settings.country_hint", "Pick the country/region for the selected language."));
+        AddRow(layout, 3, LocaleService.T("settings.currency_symbol", "Currency symbol"), _currencySymbol, LocaleService.T("settings.currency_symbol_hint", "Displayed before amounts, e.g. $, €, £, KSh."));
+        AddRow(layout, 4, LocaleService.T("settings.currency_code", "Currency code"), _currencyCode, LocaleService.T("settings.currency_code_hint", "ISO-style code, e.g. USD, EUR, KES."));
+        AddRow(layout, 5, LocaleService.T("settings.format_culture", "Format culture"), _cultureValue, LocaleService.T("settings.format_culture_hint", "Date/number culture used for formatting."));
         layout.Controls.Add(new Label { Dock = DockStyle.Fill }, 0, 6);
         layout.Controls.Add(actions, 1, 6);
 
@@ -214,7 +214,7 @@ public sealed class SettingsForm : Form
         ApplySelectedLocale(preserveCurrency: true);
         _currencySymbol.Text = LocaleService.CurrencySymbol;
         _currencyCode.Text = LocaleService.CurrencyCode;
-        SetStatus("Loaded from local settings and locales folder.", false);
+        SetStatus(LocaleService.T("settings.loaded", "Loaded from local settings and locales folder."), false);
     }
 
     private void SelectLanguage(string language)
@@ -287,9 +287,9 @@ public sealed class SettingsForm : Form
             string symbol = (_currencySymbol.Text ?? string.Empty).Trim();
             string code = (_currencyCode.Text ?? string.Empty).Trim().ToUpperInvariant();
 
-            if (locale == null) { SetStatus("Select a language and country.", true); return; }
-            if (string.IsNullOrWhiteSpace(symbol)) { SetStatus("Currency symbol is required.", true); return; }
-            if (string.IsNullOrWhiteSpace(code)) { SetStatus("Currency code is required.", true); return; }
+            if (locale == null) { SetStatus(LocaleService.T("settings.err.select_locale", "Select a language and country."), true); return; }
+            if (string.IsNullOrWhiteSpace(symbol)) { SetStatus(LocaleService.T("settings.err.currency_symbol", "Currency symbol is required."), true); return; }
+            if (string.IsNullOrWhiteSpace(code)) { SetStatus(LocaleService.T("settings.err.currency_code", "Currency code is required."), true); return; }
 
             LocaleService.SaveSettings(new[]
             {
@@ -299,11 +299,11 @@ public sealed class SettingsForm : Form
             });
 
             LoadSettings();
-            SetStatus("Settings saved and applied.", false);
+            SetStatus(LocaleService.T("settings.saved", "Settings saved and applied."), false);
         }
         catch (Exception ex)
         {
-            SetStatus("Could not save settings: " + ex.Message, true);
+            SetStatus(LocaleService.T("settings.save_error", "Could not save settings: ") + ex.Message, true);
         }
     }
 
