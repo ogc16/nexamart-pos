@@ -17,3 +17,11 @@ Data/
 # OS clutter
 Thumbs.db
 .DS_Store
+
+# One-off build and verification logs
+*.log
+build*.txt
+build_*.txt
+*output*.txt
+test-results.txt
+summary.txt
