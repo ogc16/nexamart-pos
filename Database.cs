@@ -130,6 +130,7 @@ public static class Database
         TryExecute("INSERT OR IGNORE INTO Settings(Key, Value) VALUES('StoreCity', '');");
         TryExecute("INSERT OR IGNORE INTO Settings(Key, Value) VALUES('DefaultTaxCategoryId', '1');");
         TryExecute("INSERT OR IGNORE INTO Settings(Key, Value) VALUES('AgeVerificationEnabled', '1');");
+        TryExecute("INSERT OR IGNORE INTO Settings(Key, Value) VALUES('Locale', 'en-KE');");
 
         // Ensure default register/shift exist for single-store MVP
         TryExecute("INSERT OR IGNORE INTO Registers(Id, Name, Location, IsActive) VALUES(1, 'Register 1', 'Front Counter', 1);");

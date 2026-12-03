@@ -2,6 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
 
 namespace NexaMartPOS;
 
@@ -12,12 +15,14 @@ namespace NexaMartPOS;
 /// </summary>
 public static class LocaleService
 {
-    private static readonly CultureInfo Culture = ResolveCulture();
+    private static CultureInfo _culture = ResolveFallbackCulture("en-KE");
+    private static IReadOnlyList<LocaleOption> _locales = Array.Empty<LocaleOption>();
 
     public static string ShopName { get; private set; } = "NexaMart";
     public static string TaxId { get; private set; } = "00000000";
     public static string Address { get; private set; } = "Nairobi, Kenya";
     public static string Phone { get; private set; } = "+254 700 000 000";
+    public static string LocaleCode { get; private set; } = "en-KE";
     public static string CurrencySymbol { get; private set; } = "KSh";
     public static string CurrencyCode { get; private set; } = "KES";
     public static decimal TaxRate { get; private set; } = 0.16m;
@@ -27,32 +32,44 @@ public static class LocaleService
     public static IReadOnlyList<string> PaymentMethods { get; private set; } =
         new[] { "Cash", "Mobile Money", "Card", "EBT/SNAP", "Store Credit", "Bank Transfer" };
 
+    public static IReadOnlyList<LocaleOption> AvailableLocales
+    {
+        get
+        {
+            if (_locales.Count == 0) LoadLocales();
+            return _locales;
+        }
+    }
+
     public static string TaxLabel =>
-        "VAT " + (TaxRate * 100m).ToString("0.##", Culture) + "%";
+        "VAT " + (TaxRate * 100m).ToString("0.##", _culture) + "%";
 
     public static string Money(decimal value) => CurrencySymbol + " " + MoneyPlain(value);
 
-    public static string MoneyPlain(decimal value) => value.ToString("N2", Culture);
+    public static string MoneyPlain(decimal value) => value.ToString("N2", _culture);
 
-    public static string Money0(decimal value) => CurrencySymbol + " " + value.ToString("N0", Culture);
+    public static string Money0(decimal value) => CurrencySymbol + " " + value.ToString("N0", _culture);
 
-    public static string FormatDate(DateTime value) => value.ToString("dd MMM yyyy", Culture);
+    public static string FormatDate(DateTime value) => value.ToString("dd MMM yyyy", _culture);
 
-    public static string FormatDateTime(DateTime value) => value.ToString("dd MMM yyyy HH:mm", Culture);
+    public static string FormatDateTime(DateTime value) => value.ToString("dd MMM yyyy HH:mm", _culture);
 
-    public static string FormatTime(DateTime value) => value.ToString("HH:mm:ss", Culture);
+    public static string FormatTime(DateTime value) => value.ToString("HH:mm:ss", _culture);
 
-    public static string FormatQuantity(int value) => value.ToString("N0", Culture);
+    public static string FormatQuantity(int value) => value.ToString("N0", _culture);
 
     public static void Reload()
     {
+        LoadLocales();
+        ApplyLocalePreset(LocaleCode, applyCurrency: false);
+
         try
         {
             DataTable table = Database.Query("SELECT Key, Value FROM Settings");
             foreach (DataRow row in table.Rows)
             {
-                string key = Convert.ToString(row["Key"]);
-                string value = Convert.ToString(row["Value"]);
+                string key = Convert.ToString(row["Key"]) ?? string.Empty;
+                string value = Convert.ToString(row["Value"]) ?? string.Empty;
                 Apply(key, value);
             }
         }
@@ -60,6 +77,41 @@ public static class LocaleService
         {
             // Defaults above keep the till usable even before Settings exists.
         }
+
+        ApplyLocalePreset(LocaleCode, applyCurrency: false);
+        // Re-apply currency settings from DB if they were explicitly set.
+        try
+        {
+            DataTable table = Database.Query("SELECT Key, Value FROM Settings WHERE Key IN ('CurrencySymbol','CurrencyCode')");
+            foreach (DataRow row in table.Rows)
+                Apply(Convert.ToString(row["Key"]) ?? string.Empty, Convert.ToString(row["Value"]) ?? string.Empty);
+        }
+        catch
+        {
+            // Ignore - defaults/preset already applied.
+        }
+    }
+
+    public static void SaveSettings(IEnumerable<KeyValuePair<string, string>> settings)
+    {
+        foreach (KeyValuePair<string, string> setting in settings)
+        {
+            Database.Execute(@"INSERT INTO Settings(Key, Value) VALUES(@k, @v)
+                               ON CONFLICT(Key) DO UPDATE SET Value=excluded.Value", command =>
+            {
+                command.Parameters.AddWithValue("@k", setting.Key);
+                command.Parameters.AddWithValue("@v", setting.Value ?? string.Empty);
+            });
+        }
+
+        Reload();
+    }
+
+    public static LocaleOption GetLocale(string code)
+    {
+        if (string.IsNullOrWhiteSpace(code)) return AvailableLocales.FirstOrDefault();
+        return AvailableLocales.FirstOrDefault(l => string.Equals(l.Code, code, StringComparison.OrdinalIgnoreCase))
+            ?? AvailableLocales.FirstOrDefault();
     }
 
     private static void Apply(string key, string value)
@@ -78,11 +130,20 @@ public static class LocaleService
             case "Phone":
                 Phone = value?.Trim() ?? string.Empty;
                 break;
+            case "Locale":
+            case "Language":
+            case "Culture":
+                if (!string.IsNullOrWhiteSpace(value))
+                {
+                    LocaleCode = value.Trim();
+                    ApplyLocalePreset(LocaleCode, applyCurrency: false);
+                }
+                break;
             case "CurrencySymbol":
                 if (!string.IsNullOrWhiteSpace(value)) CurrencySymbol = value.Trim();
                 break;
             case "CurrencyCode":
-                if (!string.IsNullOrWhiteSpace(value)) CurrencyCode = value.Trim();
+                if (!string.IsNullOrWhiteSpace(value)) CurrencyCode = value.Trim().ToUpperInvariant();
                 break;
             case "TaxRate":
                 if (decimal.TryParse(value, NumberStyles.Number, CultureInfo.InvariantCulture, out decimal rate) &&
@@ -97,7 +158,7 @@ public static class LocaleService
                 foreach (string part in (value ?? string.Empty).Split(','))
                 {
                     string method = part.Trim();
-                    if (method.Length > 0 && !methods.Contains(method)) methods.Add(method);
+                    if (method.Length > 0 && !methods.Contains(method, StringComparer.OrdinalIgnoreCase)) methods.Add(method);
                 }
                 if (methods.Count > 0) PaymentMethods = methods;
                 break;
@@ -112,15 +173,80 @@ public static class LocaleService
         }
     }
 
-    private static CultureInfo ResolveCulture()
+    private static void ApplyLocalePreset(string code, bool applyCurrency)
     {
-        try
+        LocaleOption locale = GetLocale(code);
+        if (locale == null) return;
+        LocaleCode = locale.Code;
+        _culture = ResolveFallbackCulture(locale.Culture);
+        if (applyCurrency)
         {
-            return CultureInfo.GetCultureInfo("en-KE");
-        }
-        catch (CultureNotFoundException)
-        {
-            return CultureInfo.CurrentCulture;
+            CurrencySymbol = locale.CurrencySymbol;
+            CurrencyCode = locale.CurrencyCode;
         }
     }
+
+    private static void LoadLocales()
+    {
+        List<LocaleOption> loaded = new List<LocaleOption>();
+        string dir = Path.Combine(AppContext.BaseDirectory, "locales");
+        if (Directory.Exists(dir))
+        {
+            foreach (string file in Directory.EnumerateFiles(dir, "*.json").OrderBy(f => f))
+            {
+                try
+                {
+                    string json = File.ReadAllText(file);
+                    LocaleOption option = JsonSerializer.Deserialize<LocaleOption>(json, new JsonSerializerOptions
+                    {
+                        PropertyNameCaseInsensitive = true
+                    });
+                    if (option == null || string.IsNullOrWhiteSpace(option.Code)) continue;
+                    option.Code = option.Code.Trim();
+                    option.Name = string.IsNullOrWhiteSpace(option.Name) ? option.Code : option.Name.Trim();
+                    option.Culture = string.IsNullOrWhiteSpace(option.Culture) ? option.Code : option.Culture.Trim();
+                    option.CurrencySymbol = string.IsNullOrWhiteSpace(option.CurrencySymbol) ? CurrencySymbol : option.CurrencySymbol.Trim();
+                    option.CurrencyCode = string.IsNullOrWhiteSpace(option.CurrencyCode) ? CurrencyCode : option.CurrencyCode.Trim().ToUpperInvariant();
+                    if (!loaded.Any(l => string.Equals(l.Code, option.Code, StringComparison.OrdinalIgnoreCase)))
+                        loaded.Add(option);
+                }
+                catch
+                {
+                    // Ignore malformed locale file; built-ins/defaults keep the app usable.
+                }
+            }
+        }
+
+        if (loaded.Count == 0)
+        {
+            loaded.Add(new LocaleOption { Code = "en-KE", Name = "English (Kenya)", Culture = "en-KE", CurrencySymbol = "KSh", CurrencyCode = "KES" });
+            loaded.Add(new LocaleOption { Code = "en-US", Name = "English (United States)", Culture = "en-US", CurrencySymbol = "$", CurrencyCode = "USD" });
+            loaded.Add(new LocaleOption { Code = "en-GB", Name = "English (United Kingdom)", Culture = "en-GB", CurrencySymbol = "£", CurrencyCode = "GBP" });
+        }
+
+        _locales = loaded;
+    }
+
+    private static CultureInfo ResolveFallbackCulture(string name)
+    {
+        foreach (string candidate in new[] { name, "en-KE", "en-US" })
+        {
+            if (string.IsNullOrWhiteSpace(candidate)) continue;
+            try { return CultureInfo.GetCultureInfo(candidate); }
+            catch (CultureNotFoundException) { }
+        }
+
+        return CultureInfo.CurrentCulture;
+    }
+}
+
+public sealed class LocaleOption
+{
+    public string Code { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public string Culture { get; set; } = string.Empty;
+    public string CurrencySymbol { get; set; } = string.Empty;
+    public string CurrencyCode { get; set; } = string.Empty;
+
+    public override string ToString() => string.IsNullOrWhiteSpace(Name) ? Code : Name;
 }

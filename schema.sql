@@ -79,6 +79,7 @@ INSERT OR IGNORE INTO Settings(Key, Value) VALUES
     ('TaxId',           '00000000'),
     ('Address',         'Nairobi, Kenya'),
     ('Phone',           '+254 700 000 000'),
+    ('Locale',          'en-KE'),
     ('CurrencySymbol',  'KSh'),
     ('CurrencyCode',    'KES'),
     ('TaxRate',         '0.16'),

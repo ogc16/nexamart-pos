@@ -175,6 +175,13 @@ public static class Theme
                 using (StringFormat format = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
                     graphics.DrawString("?", font, brush, new RectangleF(0, 0, s, s * 0.92F), format);
                 break;
+            case "settings":
+                graphics.DrawEllipse(pen, s * 0.34F, s * 0.34F, s * 0.32F, s * 0.32F);
+                graphics.DrawLine(pen, s * 0.50F, s * 0.14F, s * 0.50F, s * 0.28F);
+                graphics.DrawLine(pen, s * 0.50F, s * 0.72F, s * 0.50F, s * 0.86F);
+                graphics.DrawLine(pen, s * 0.14F, s * 0.50F, s * 0.28F, s * 0.50F);
+                graphics.DrawLine(pen, s * 0.72F, s * 0.50F, s * 0.86F, s * 0.50F);
+                break;
             default:
                 using (Font font = Sans(s * 0.52F, FontStyle.Bold))
                 using (StringFormat format = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
