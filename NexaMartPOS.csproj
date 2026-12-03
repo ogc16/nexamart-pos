@@ -18,6 +18,9 @@
 
   <ItemGroup>
     <EmbeddedResource Include="schema.sql" LogicalName="NexaMartPOS.schema.sql" />
+    <Content Include="locales\*.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
   </ItemGroup>
 
   <!-- Keep the test project out of the WinForms build. -->
