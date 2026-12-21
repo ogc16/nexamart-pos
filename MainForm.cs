@@ -12,12 +12,15 @@ namespace NexaMartPOS;
 
 public sealed class MainForm : Form
 {
+    private const int SidebarExpandedWidth = 224;
+    private const int SidebarCollapsedWidth = 60;
+
     [DllImport("user32.dll")]
     private static extern bool SetForegroundWindow(IntPtr handle);
 
     public static MainForm Current { get; private set; }
 
-    private readonly Panel _contentHost = new Panel();
+    private Panel _sidebar;
     private readonly Label _pageTitle = new Label();
     private readonly Label _pageSubtitle = new Label();
     private readonly Label _statusText = new Label();
@@ -68,13 +71,21 @@ public sealed class MainForm : Form
     private int _captureStep;
 
     private bool _collapsed = false;
-    private TableLayoutPanel _root;
     private Form _currentForm;
     public bool SignOutRequested { get; private set; }
     public MainForm(string captureDirectory = null)
     {
         Current = this;
         _captureDirectory = captureDirectory;
+
+        // True WinForms MDI parent. The framework MdiClient stays a direct
+        // child of this form; the sidebar, app bar and status bar are docked
+        // around it so it occupies only the central workspace area.
+        IsMdiContainer = true;
+        Load += (s, e) =>
+        {
+            if (_currentForm == null) OpenChild<POSForm>();
+        };
 
         Text = "NexaMart POS";
         Icon = Theme.AppIcon;
@@ -107,7 +118,7 @@ public sealed class MainForm : Form
         List<Form> forms = _openForms.Values.ToList();
         foreach (Form form in forms)
         {
-            _contentHost.Controls.Remove(form);
+            // MDI children are removed from the MdiClient when disposed.
             form.Dispose();
         }
         _openForms.Clear();
@@ -174,7 +185,8 @@ public sealed class MainForm : Form
 
         if (existing != null && child is RestockForm)
         {
-            _contentHost.Controls.Remove(existing);
+            // Restock always opens a fresh form. Disposing an MDI child also
+            // removes it from the MdiClient.
             existing.Dispose();
             _openForms.Remove(type);
             existing = null;
@@ -187,12 +199,20 @@ public sealed class MainForm : Form
             return existing;
         }
 
-        child.TopLevel = false;
+        child.MdiParent = this;
         child.FormBorderStyle = FormBorderStyle.None;
-        child.Dock = DockStyle.Fill;
+        child.WindowState = FormWindowState.Maximized;
+        child.MaximizeBox = false;
+        child.MinimizeBox = false;
+        child.ShowInTaskbar = false;
+        child.StartPosition = FormStartPosition.Manual;
         child.BackColor = Theme.Background;
+        child.FormClosed += (s, e) =>
+        {
+            if (_openForms.TryGetValue(type, out Form closed) && ReferenceEquals(closed, child))
+                _openForms.Remove(type);
+        };
         _openForms[type] = child;
-        _contentHost.Controls.Add(child);
         ShowForm(child);
         return child;
     }
@@ -204,6 +224,7 @@ public sealed class MainForm : Form
             if (open != form) open.Hide();
         }
 
+        form.WindowState = FormWindowState.Maximized;
         form.Show();
         form.BringToFront();
         form.Activate();
@@ -218,52 +239,29 @@ public sealed class MainForm : Form
 
     private void BuildShell()
     {
-        TableLayoutPanel root = new TableLayoutPanel
-        {
-            Dock = DockStyle.Fill,
-            ColumnCount = 2,
-            RowCount = 1,
-            BackColor = Theme.Background,
-            Margin = Padding.Empty,
-            Padding = Padding.Empty
-        };
-        _root = root;
-        root.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 224));
-        root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        // The MdiClient created by IsMdiContainer is already docked Fill as a
+        // direct child of this form. Docking the chrome directly on the parent
+        // leaves the client with only the central workspace area. Reparenting
+        // the MdiClient would make IsMdiContainer false and break MdiParent.
+        _sidebar = BuildSidebar();
+        _sidebar.Dock = DockStyle.Left;
+        _sidebar.Width = SidebarExpandedWidth;
+        Controls.Add(_sidebar);
 
-        Panel sidebar = BuildSidebar();
-        root.Controls.Add(sidebar, 0, 0);
+        Panel appBar = BuildAppBar();
+        appBar.Dock = DockStyle.Top;
+        appBar.Height = 104;
+        Controls.Add(appBar);
 
-        TableLayoutPanel workspace = new TableLayoutPanel
-        {
-            Dock = DockStyle.Fill,
-            ColumnCount = 1,
-            RowCount = 3,
-            BackColor = Theme.Background,
-            Margin = Padding.Empty,
-            Padding = Padding.Empty
-        };
-        workspace.RowStyles.Add(new RowStyle(SizeType.Absolute, 104));
-        workspace.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        workspace.RowStyles.Add(new RowStyle(SizeType.Absolute, 30));
-
-        workspace.Controls.Add(BuildAppBar(), 0, 0);
-        _contentHost.Dock = DockStyle.Fill;
-        _contentHost.BackColor = Theme.Background;
-        _contentHost.Padding = new Padding(20, 18, 20, 18);
-        workspace.Controls.Add(_contentHost, 0, 1);
-
-        workspace.Controls.Add(BuildStatusBar(), 0, 2);
-
-        root.Controls.Add(workspace, 1, 0);
-        Controls.Add(root);
+        Panel statusBar = BuildStatusBar();
+        statusBar.Dock = DockStyle.Bottom;
+        statusBar.Height = 30;
+        Controls.Add(statusBar);
 
         _clockTimer.Interval = 1000;
         _clockTimer.Tick += (s, e) => UpdateClock();
         _clockTimer.Start();
         UpdateClock();
-
-        OpenChild<POSForm>();
     }
 
     private Panel BuildAppBar()
@@ -421,11 +419,8 @@ public sealed class MainForm : Form
     private void ToggleSidebar()
     {
         _collapsed = !_collapsed;
-        if (_root != null)
-        {
-            _root.ColumnStyles[0] = new ColumnStyle(SizeType.Absolute, _collapsed ? 60 : 260);
-            _root.PerformLayout();
-        }
+        if (_sidebar != null)
+            _sidebar.Width = _collapsed ? SidebarCollapsedWidth : SidebarExpandedWidth;
     }
 
     private void RequestSignOut()

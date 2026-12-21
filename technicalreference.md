@@ -41,7 +41,7 @@ Small retail shops often record sales manually using paper books or spreadsheets
 | Requirement | How the application satisfies it | Main evidence in the project |
 |---|---|---|
 | **a) Real-life transaction processing** | The application processes retail sales: products are selected, quantities are entered, tax and discounts are calculated, payment is captured, receipt is produced, stock is deducted and all records are saved atomically. | `POSForm.cs`, `PosSaleService.cs`, `PaymentForm.cs`, `ReceiptForm` in `Dialogs.cs` |
-| **b) MDI and at least 3 child forms** | `MainForm` acts as the main MDI/workspace parent. It hosts child forms such as `DashboardForm`, `POSForm`, `ProductsForm`, `CustomersForm`, `TransactionsForm`, `ReportsForm` and `RestockForm`. For strict WinForms MDI, children are created with `MdiParent = this` as shown in Section 6. | `MainForm.cs`, all `*Form.cs` child forms |
+| **b) MDI and at least 3 child forms** | `MainForm` is a true WinForms MDI parent (`IsMdiContainer = true`) whose `MdiClient` stays a direct child, docked `Fill` in the central workspace between the docked sidebar, app bar and status bar. Child forms are created with `MdiParent = this` and maximized inside it: `DashboardForm`, `POSForm`, `ProductsForm`, `CustomersForm`, `TransactionsForm`, `ReportsForm`, `RestockForm`, and others. | `MainForm.cs`, all `*Form.cs` child forms |
 | **c) ListView, ImageList, TreeView, Menus, Tool Bar, Scroll bars** | `ListView` is used for products and recent transactions; `ImageList` supplies icons; `TreeView` is used in the Report Center; menu and toolbar provide navigation; scroll bars are provided by `AutoScroll`, `ListView`, `TreeView`, `DataGridView` and multiline controls. | `Theme.cs`, `POSForm.cs`, `DashboardForm.cs`, `ReportsForm.cs`, `ProductsForm.cs`, `Dialogs.cs` |
 | **d) Relational database save/retrieve** | SQLite database with related tables: `Categories`, `Products`, `Customers`, `Sales`, `SaleItems`, `StockMovements`, `Payments`, `Users`, `AuditLog`, etc. Data is saved and retrieved using parameterized SQL. | `schema.sql`, `Database.cs`, `PosSaleService.cs`, `RestockForm.cs` |
 | **e) Good look and feel/usability** | Consistent theme, colour-coded status, cards, clear labels, keyboard shortcuts, validation messages, docking layouts, search boxes, responsive panels, readable fonts and clear feedback. | `Theme.cs`, `MainForm.cs`, all child forms |
@@ -297,7 +297,7 @@ public sealed class POSForm : Form
 }
 ```
 
-> **Implementation note:** the current repository snapshot uses a custom hosted workspace in `MainForm.cs` where child forms are created with `TopLevel = false` and docked into a content panel. The MDI pattern above is the strict project-compliant pattern to use when the marker expects `IsMdiContainer = true` and `MdiParent`.
+> **Implementation note:** the live `MainForm.cs` uses true WinForms MDI (`IsMdiContainer = true`). The framework-created `MdiClient` remains a direct child of the parent, docked `Fill`, while the custom sidebar (`Left`), app bar (`Top`) and status bar (`Bottom`) are docked around it. This leaves the `MdiClient` in the central workspace area. Every child form is assigned `MdiParent = this` and shown maximized. Reparenting the `MdiClient` is deliberately avoided: doing so makes `IsMdiContainer` false and causes `ArgumentException` on `MdiParent` project.
 
 ---
 
@@ -864,7 +864,7 @@ The following tests demonstrate that the application meets the requirements.
 | Test case | Steps | Expected result |
 |---|---|---|
 | Login | Launch application and sign in. | Main workspace opens. |
-| MDI navigation | Open Dashboard, POS, Products and Reports from menu/toolbar. | Child forms open inside the parent workspace. |
+| MDI navigation | Open Dashboard, POS, Products and Reports from the sidebar/shortcuts. | Maximized MDI child windows open inside the `MdiClient` area of the parent. |
 | Add category | Product form → Category → `New...` → type `Fruit` → Save. | Category is saved and selected. |
 | Add product | Add `Bananas`, choose `Fruit`, set price and stock. | Product is saved and appears in product list/POS. |
 | Process sale | Add product to cart, enter payment, complete sale. | Invoice number generated; receipt shown; stock deducted. |
@@ -940,7 +940,7 @@ If a previous instance is still running, close it before building so that `NexaM
 
 ## 15. Conclusion
 
-NexaMartPOS is a complete Windows Forms solution to a real retail transaction-processing problem. It provides a parent workspace with multiple child forms, uses ListView, ImageList, TreeView, menus, toolbars and scrollable controls, and stores all records in a relational SQLite database.
+NexaMartPOS is a complete Windows Forms solution to a real retail transaction-processing problem. It provides a true MDI parent workspace with multiple child forms, uses ListView, ImageList, TreeView, menus, toolbars and scrollable controls, and stores all records in a relational SQLite database.
 
 The most important design feature is the atomic transaction: a sale writes its header, line items, payment records, stock movements and audit entry together. The audit row is written inside the same transaction, so a logging failure rolls the sale back instead of leaving a committed sale without an audit trail. Invoice generation also runs under `BEGIN IMMEDIATE` locking, and stock receipts use guarded updates with affected-row checks so concurrent changes cannot be silently overwritten.
 
