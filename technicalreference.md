@@ -297,7 +297,7 @@ public sealed class POSForm : Form
 }
 ```
 
-> **Implementation note:** the live `MainForm.cs` uses true WinForms MDI (`IsMdiContainer = true`). The framework-created `MdiClient` remains a direct child of the parent, docked `Fill`, while the custom sidebar (`Left`), app bar (`Top`) and status bar (`Bottom`) are docked around it. This leaves the `MdiClient` in the central workspace area. Every child form is assigned `MdiParent = this` and shown maximized. Reparenting the `MdiClient` is deliberately avoided: doing so makes `IsMdiContainer` false and causes `ArgumentException` on `MdiParent` project.
+> **Implementation note:** the live `MainForm.cs` uses true WinForms MDI (`IsMdiContainer = true`). The framework-created `MdiClient` remains a direct child of the parent, docked `Fill`, while a real `MenuStrip` (`Top`), `ToolStrip` (`Top`), styled app bar (`Top`), custom sidebar (`Left`) and real `StatusStrip` (`Bottom`) are docked around it. This leaves the `MdiClient` in the central workspace area. Every child form is assigned `MdiParent = this` and shown maximized. Reparenting the `MdiClient` is deliberately avoided: doing so makes `IsMdiContainer` false and causes `ArgumentException` on `MdiParent` project.
 
 ---
 

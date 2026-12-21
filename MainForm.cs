@@ -23,8 +23,12 @@ public sealed class MainForm : Form
     private Panel _sidebar;
     private readonly Label _pageTitle = new Label();
     private readonly Label _pageSubtitle = new Label();
-    private readonly Label _statusText = new Label();
-    private readonly Label _clock = new Label();
+    private readonly MenuStrip _menu = new MenuStrip();
+    private readonly ToolStrip _toolbar = new ToolStrip();
+    private readonly StatusStrip _statusStrip = new StatusStrip();
+    private readonly ToolStripStatusLabel _statusText = new ToolStripStatusLabel();
+    private readonly ToolStripStatusLabel _statusDate = new ToolStripStatusLabel();
+    private readonly ToolStripStatusLabel _clock = new ToolStripStatusLabel();
     private readonly Label _topDate = new Label();
     private readonly Dictionary<Type, Form> _openForms = new Dictionary<Type, Form>();
     private readonly Dictionary<string, Button> _navButtons = new Dictionary<string, Button>();
@@ -253,15 +257,96 @@ public sealed class MainForm : Form
         appBar.Height = 104;
         Controls.Add(appBar);
 
-        Panel statusBar = BuildStatusBar();
-        statusBar.Dock = DockStyle.Bottom;
-        statusBar.Height = 30;
-        Controls.Add(statusBar);
+        // Real WinForms menu, toolbar and status strip. They are docked on the
+        // MDI parent itself, not a nested panel, so the MdiClient stays a direct
+        // child and IsMdiContainer remains true. Later Top-docked controls sit
+        // above earlier ones, so the menu is added after the toolbar.
+        BuildMenu();
+        BuildToolbar();
+        Controls.Add(_toolbar);
+        Controls.Add(_menu);
+        MainMenuStrip = _menu;
+
+        BuildStatusBar();
+        Controls.Add(_statusStrip);
 
         _clockTimer.Interval = 1000;
         _clockTimer.Tick += (s, e) => UpdateClock();
         _clockTimer.Start();
         UpdateClock();
+    }
+
+    private static ToolStripMenuItem MenuAction(string text, EventHandler onClick)
+    {
+        ToolStripMenuItem item = new ToolStripMenuItem(text);
+        item.Click += onClick;
+        return item;
+    }
+
+    private void BuildMenu()
+    {
+        _menu.Font = Theme.BodyFont;
+        _menu.BackColor = Theme.Paper;
+        _menu.ForeColor = Theme.Ink;
+        _menu.Items.AddRange(new ToolStripItem[]
+        {
+            new ToolStripMenuItem("&File", null,
+                MenuAction("&New Sale\tCtrl+N", (s, e) => OpenChild<POSForm>()),
+                MenuAction("&Products\tCtrl+P", (s, e) => OpenChild<ProductsForm>()),
+                MenuAction("&Customers\tCtrl+U", (s, e) => OpenChild<CustomersForm>()),
+                new ToolStripSeparator(),
+                MenuAction("E&xit", (s, e) => Close())),
+
+            new ToolStripMenuItem("&Stock", null,
+                MenuAction("&Receive Stock\tCtrl+R", (s, e) => OpenChild<RestockForm>()),
+                MenuAction("&Stock Count", (s, e) => OpenChild<StockCountForm>()),
+                MenuAction("&Promotions", (s, e) => OpenChild<PromotionsForm>())),
+
+            new ToolStripMenuItem("&Sales", null,
+                MenuAction("&Dashboard", (s, e) => OpenChild<DashboardForm>()),
+                MenuAction("Sales &History\tCtrl+H", (s, e) => OpenChild<TransactionsForm>())),
+
+            new ToolStripMenuItem("&Reports\tCtrl+G", null,
+                MenuAction("&Report Center", (s, e) => OpenChild<ReportsForm>())),
+
+            new ToolStripMenuItem("&Shift", null,
+                MenuAction("Shifts / &Drawer", (s, e) => OpenChild<ShiftForm>())),
+
+            new ToolStripMenuItem("&Settings", null,
+                MenuAction("&Settings", (s, e) => OpenChild<SettingsForm>())),
+
+            new ToolStripMenuItem("&Help\tF1", null,
+                MenuAction("&User Guide", (s, e) => new HelpForm().ShowDialog(this)))
+        });
+    }
+
+    private void BuildToolbar()
+    {
+        _toolbar.Font = Theme.UiFont;
+        _toolbar.BackColor = Theme.Paper;
+        _toolbar.ForeColor = Theme.Ink;
+        _toolbar.GripStyle = ToolStripGripStyle.Hidden;
+        _toolbar.Padding = new Padding(12, 2, 0, 2);
+
+        AddToolButton("New Sale", "sale", (s, e) => OpenChild<POSForm>());
+        AddToolButton("Products", "product", (s, e) => OpenChild<ProductsForm>());
+        AddToolButton("Customers", "customer", (s, e) => OpenChild<CustomersForm>());
+        AddToolButton("Sales History", "receipt", (s, e) => OpenChild<TransactionsForm>());
+        AddToolButton("Receive Stock", "restock", (s, e) => OpenChild<RestockForm>());
+        AddToolButton("Reports", "report", (s, e) => OpenChild<ReportsForm>());
+        _toolbar.Items.Add(new ToolStripSeparator());
+        AddToolButton("Settings", "settings", (s, e) => OpenChild<SettingsForm>());
+    }
+
+    private void AddToolButton(string text, string iconKey, EventHandler onClick)
+    {
+        ToolStripButton button = new ToolStripButton(text, Theme.NavIcon(iconKey, 16, Theme.Ink));
+        button.DisplayStyle = ToolStripItemDisplayStyle.ImageAndText;
+        button.ImageAlign = ContentAlignment.MiddleLeft;
+        button.TextAlign = ContentAlignment.MiddleRight;
+        button.Padding = new Padding(4, 2, 8, 2);
+        button.Click += onClick;
+        _toolbar.Items.Add(button);
     }
 
     private Panel BuildAppBar()
@@ -739,65 +824,45 @@ public sealed class MainForm : Form
         return top;
     }
 
-    private Panel BuildStatusBar()
+    private void BuildStatusBar()
     {
-        Panel bar = new Panel
-        {
-            Dock = DockStyle.Fill,
-            BackColor = Theme.PaperAlt,
-            Padding = new Padding(22, 0, 22, 0),
-            Margin = Padding.Empty
-        };
-        bar.Paint += (sender, e) =>
-        {
-            using Pen pen = new Pen(Theme.Border);
-            e.Graphics.DrawLine(pen, 0, 0, bar.Width, 0);
-        };
+        _statusStrip.Font = Theme.SmallFont;
+        _statusStrip.BackColor = Theme.PaperAlt;
+        _statusStrip.ForeColor = Theme.Muted;
+        _statusStrip.SizingGrip = false;
+        _statusStrip.Padding = new Padding(20, 0, 20, 0);
 
         _statusText.Text = LocaleService.T("main.ready", "Ready");
         _statusText.Font = Theme.SmallFont;
         _statusText.ForeColor = Theme.Muted;
-        _statusText.AutoSize = true;
-        _statusText.Location = new Point(22, 7);
+        _statusText.Spring = true;
+        _statusText.TextAlign = ContentAlignment.MiddleLeft;
+
+        ToolStripStatusLabel database = new ToolStripStatusLabel(
+            LocaleService.T("main.local_db", "Local database  |  SQLite"))
+        {
+            Font = Theme.SmallFont,
+            ForeColor = Theme.Muted
+        };
+
+        _statusDate.Text = LocaleService.FormatDate(DateTime.Now);
+        _statusDate.Font = Theme.SmallFont;
+        _statusDate.ForeColor = Theme.Muted;
 
         _clock.Font = Theme.SectionFont;
         _clock.ForeColor = Theme.Primary;
-        _clock.AutoSize = true;
-        _clock.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+        _clock.Text = LocaleService.FormatTime(DateTime.Now);
 
-        Label database = new Label
+        _statusStrip.Items.AddRange(new ToolStripItem[]
         {
-            Text = LocaleService.T("main.local_db", "Local database  |  SQLite"),
-            Font = Theme.SmallFont,
-            ForeColor = Theme.Muted,
-            AutoSize = true,
-            Anchor = AnchorStyles.Top | AnchorStyles.Right
-        };
-
-        _topDate.Font = Theme.SmallFont;
-        _topDate.ForeColor = Theme.Muted;
-        _topDate.Text = DateTime.Now.ToString("ddd, dd MMM yyyy");
-        _topDate.AutoSize = false;
-        _topDate.Width = 160;
-        _topDate.Height = 24;
-        _topDate.TextAlign = ContentAlignment.MiddleRight;
-        _topDate.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-
-        bar.Controls.AddRange(new Control[] { _statusText, _clock, database, _topDate });
-        void PlaceStatusControls()
-        {
-            _clock.Location = new Point(bar.Width - _clock.Width - 22, 7);
-            database.Location = new Point(_clock.Left - database.Width - 18, 7);
-            _topDate.Location = new Point(database.Left - _topDate.Width - 18, 5);
-        }
-        bar.Resize += (s, e) => PlaceStatusControls();
-        bar.HandleCreated += (s, e) => PlaceStatusControls();
-        return bar;
+            _statusText, database, _statusDate, _clock
+        });
     }
 
     private void UpdateClock()
     {
         _clock.Text = LocaleService.FormatTime(DateTime.Now);
+        _statusDate.Text = LocaleService.FormatDate(DateTime.Now);
         _topDate.Text = LocaleService.FormatDate(DateTime.Now);
     }
 
