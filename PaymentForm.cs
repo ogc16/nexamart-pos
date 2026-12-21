@@ -450,7 +450,7 @@ public sealed class PaymentForm : Form
             { "7", "8", "9" },
             { "4", "5", "6" },
             { "1", "2", "3" },
-            { "0", ".", "Ã¢â€ Â" },
+            { "0", ".", "⌫" },
             { "C", "00", "Exact" }
         };
 
@@ -484,7 +484,7 @@ public sealed class PaymentForm : Form
     private void PressKey(string key)
     {
         if (key == "C") { _amount.Clear(); return; }
-        if (key == "Ã¢â€ Â")
+        if (key == "⌫")
         {
             if (_amount.TextLength > 0)
                 _amount.Text = _amount.Text.Substring(0, _amount.TextLength - 1);

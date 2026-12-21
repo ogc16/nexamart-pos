@@ -370,33 +370,96 @@ public sealed class ReceiptForm : Form
         _receiptImage = QrService.ReceiptImage(_receiptText, invoice, _qr);
         _thermalImage = QrService.ThermalReceiptImage(_receiptText, invoice, _qr);
 
-        Panel top = new Panel { Dock = DockStyle.Top, Height = 250, BackColor = Color.White, Padding = new Padding(16, 12, 16, 12) };
+        Panel top = new Panel
+        {
+            Dock = DockStyle.Top,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            BackColor = Color.White,
+            Padding = new Padding(16, 12, 16, 12)
+        };
+
+        TableLayoutPanel topLayout = new TableLayoutPanel
+        {
+            Dock = DockStyle.Top,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            ColumnCount = 2,
+            RowCount = 1,
+            Margin = Padding.Empty
+        };
+        topLayout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        topLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+        topLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+
         PictureBox picture = new PictureBox
         {
             Image = _qr,
             SizeMode = PictureBoxSizeMode.Zoom,
-            Location = new Point(16, 12),
-            Size = new Size(160, 160)
+            Size = new Size(160, 160),
+            Margin = new Padding(0, 0, 16, 0),
+            Anchor = AnchorStyles.Top | AnchorStyles.Left
         };
+
+        TableLayoutPanel right = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            ColumnCount = 1,
+            RowCount = 2,
+            Margin = Padding.Empty
+        };
+        right.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+        right.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        right.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+
         Label verify = new Label
         {
             Text = LocaleService.T("dialogs.receipt.scanToVerify", "Scan this QR to verify the receipt.") + "\n\n" + QrService.ReceiptPayload(_sale),
             Font = Theme.SmallFont,
             ForeColor = Theme.Text,
-            Location = new Point(190, 18),
-            MaximumSize = new Size(340, 110),
-            AutoSize = true
+            AutoSize = true,
+            MaximumSize = new Size(360, 0),
+            Margin = new Padding(0, 4, 0, 10),
+            Dock = DockStyle.Fill
         };
+
+        FlowLayoutPanel actions = new FlowLayoutPanel
+        {
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            Dock = DockStyle.Fill,
+            WrapContents = true,
+            Margin = Padding.Empty
+        };
+
         Button save = Theme.ActionButton(LocaleService.T("dialogs.receipt.savePng", "Save Receipt PNG"), "report");
-        save.Location = new Point(190, 152);
+        save.AutoSize = true;
+        save.Margin = new Padding(0, 0, 8, 8);
+        save.Anchor = AnchorStyles.Left | AnchorStyles.Top;
         save.Click += SaveReceipt;
+
         Button print = Theme.ActionButton(LocaleService.T("dialogs.common.print", "Print"), "receipt");
-        print.Location = new Point(348, 152);
+        print.AutoSize = true;
+        print.Margin = new Padding(0, 0, 8, 8);
+        print.Anchor = AnchorStyles.Left | AnchorStyles.Top;
         print.Click += PrintReceipt;
+
         Button close = Theme.ActionButton(LocaleService.T("dialogs.common.close", "Close"), "exit");
-        close.Location = new Point(190, 198);
+        close.AutoSize = true;
+        close.Margin = new Padding(0, 0, 0, 8);
+        close.Anchor = AnchorStyles.Left | AnchorStyles.Top;
         close.Click += (s, e) => Close();
-        top.Controls.AddRange(new Control[] { picture, verify, save, print, close });
+
+        actions.Controls.Add(save);
+        actions.Controls.Add(print);
+        actions.Controls.Add(close);
+        right.Controls.Add(verify, 0, 0);
+        right.Controls.Add(actions, 0, 1);
+        topLayout.Controls.Add(picture, 0, 0);
+        topLayout.Controls.Add(right, 1, 0);
+        top.Controls.Add(topLayout);
         Controls.Add(top);
 
         TextBox receipt = new TextBox

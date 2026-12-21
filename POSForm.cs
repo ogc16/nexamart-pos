@@ -115,7 +115,7 @@ public sealed class POSForm : Form
             }
         };
 
-        Panel header = new Panel { Dock = DockStyle.Top, Height = 76, Padding = new Padding(20, 14, 0, 0) };
+        Panel header = new Panel { Dock = DockStyle.Top, Height = 76, Padding = new Padding(20, 10, 20, 10) };
         header.Paint += (sender, e) =>
         {
             using LinearGradientBrush brush = new LinearGradientBrush(
@@ -126,18 +126,93 @@ public sealed class POSForm : Form
             "SELECT COUNT(*) FROM Sales WHERE InvoiceNo LIKE @prefix",
             command => command.Parameters.AddWithValue("@prefix", "INV-" + DateTime.Today.ToString("yyyyMMdd") + "-%")));
         _invoiceLabel.Text = $"INV-{DateTime.Today:yyyyMMdd}-{(todayCount + 1):D3}";
-        Label invoiceCaption = new Label { Text = LocaleService.T("pos.invoice", "INVOICE"), ForeColor = Color.FromArgb(190, 218, 238), Font = Theme.SmallFont, Location = new Point(20, 12), AutoSize = true };
-        _invoiceLabel.Location = new Point(20, 31);
-        Label cashier = new Label { Text = LocaleService.T("pos.cashier_prefix", "Cashier: ") + AppSession.CashierName + "   |   " + LocaleService.FormatDate(DateTime.Now) + "   |   " + LocaleService.T("pos.scan_pay_shortcuts", "F3 scan   F2 pay"), ForeColor = Color.FromArgb(205, 228, 245), Font = Theme.UiFont, Location = new Point(430, 38), AutoSize = true };
-        header.Controls.AddRange(new Control[] { invoiceCaption, _invoiceLabel, cashier });
+
+        TableLayoutPanel headerLayout = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 2,
+            RowCount = 2,
+            Margin = Padding.Empty,
+            BackColor = Color.Transparent
+        };
+        headerLayout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        headerLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+        headerLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        headerLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+
+        Label invoiceCaption = new Label
+        {
+            Text = LocaleService.T("pos.invoice", "INVOICE"),
+            ForeColor = Color.FromArgb(190, 218, 238),
+            Font = Theme.SmallFont,
+            AutoSize = true,
+            Margin = new Padding(0, 2, 0, 0),
+            Anchor = AnchorStyles.Left | AnchorStyles.Bottom
+        };
+        _invoiceLabel.AutoSize = true;
+        _invoiceLabel.Margin = new Padding(0, 2, 12, 0);
+        _invoiceLabel.Anchor = AnchorStyles.Left | AnchorStyles.Top;
+
+        Label cashier = new Label
+        {
+            Text = LocaleService.T("pos.cashier_prefix", "Cashier: ") + AppSession.CashierName + "   |   " + LocaleService.FormatDate(DateTime.Now) + "   |   " + LocaleService.T("pos.scan_pay_shortcuts", "F3 scan   F2 pay"),
+            ForeColor = Color.FromArgb(205, 228, 245),
+            Font = Theme.UiFont,
+            AutoSize = true,
+            Dock = DockStyle.Fill,
+            TextAlign = ContentAlignment.MiddleRight,
+            Margin = new Padding(8, 0, 0, 0)
+        };
+
+        headerLayout.Controls.Add(invoiceCaption, 0, 0);
+        headerLayout.Controls.Add(new Panel { Dock = DockStyle.Fill, BackColor = Color.Transparent }, 1, 0);
+        headerLayout.Controls.Add(_invoiceLabel, 0, 1);
+        headerLayout.Controls.Add(cashier, 1, 1);
+        header.Controls.Add(headerLayout);
         Controls.Add(header);
 
-        Panel meta = new Panel { Dock = DockStyle.Top, Height = 56, BackColor = Color.White, Padding = new Padding(18, 12, 0, 0) };
-        Label customerLabel = new Label { Text = LocaleService.T("pos.customer", "Customer"), Font = Theme.SmallFont, ForeColor = Theme.Muted, Location = new Point(18, 19), AutoSize = true };
-        _customer.Location = new Point(82, 13);
-        _customer.Size = new Size(230, 30);
-        Label vat = new Label { Text = LocaleService.TaxLabel + LocaleService.T("pos.applied_to_taxable_amount", " applied to taxable amount"), Font = Theme.SmallFont, ForeColor = Theme.Muted, Location = new Point(590, 19), AutoSize = true };
-        meta.Controls.AddRange(new Control[] { customerLabel, _customer, vat });
+        Panel meta = new Panel { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, BackColor = Color.White, Padding = new Padding(18, 10, 18, 10) };
+        TableLayoutPanel metaLayout = new TableLayoutPanel
+        {
+            Dock = DockStyle.Top,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            ColumnCount = 3,
+            RowCount = 1,
+            Margin = Padding.Empty
+        };
+        metaLayout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        metaLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 240F));
+        metaLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+        metaLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+
+        Label customerLabel = new Label
+        {
+            Text = LocaleService.T("pos.customer", "Customer"),
+            Font = Theme.SmallFont,
+            ForeColor = Theme.Muted,
+            AutoSize = true,
+            Anchor = AnchorStyles.Left,
+            Margin = new Padding(0, 8, 8, 0)
+        };
+        _customer.Dock = DockStyle.Fill;
+        _customer.Margin = new Padding(0, 2, 12, 0);
+        _customer.MinimumSize = new Size(180, 0);
+
+        Label vat = new Label
+        {
+            Text = LocaleService.TaxLabel + LocaleService.T("pos.applied_to_taxable_amount", " applied to taxable amount"),
+            Font = Theme.SmallFont,
+            ForeColor = Theme.Muted,
+            AutoSize = true,
+            Anchor = AnchorStyles.Left,
+            Margin = new Padding(8, 8, 0, 0)
+        };
+
+        metaLayout.Controls.Add(customerLabel, 0, 0);
+        metaLayout.Controls.Add(_customer, 1, 0);
+        metaLayout.Controls.Add(vat, 2, 0);
+        meta.Controls.Add(metaLayout);
         Controls.Add(meta);
 
         SplitContainer split = new SplitContainer
@@ -153,12 +228,29 @@ public sealed class POSForm : Form
         Panel findPanel = new Panel
         {
             Dock = DockStyle.Top,
-            Height = 68,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
             BackColor = Theme.SurfaceTint,
-            Padding = new Padding(14, 12, 14, 8)
+            Padding = new Padding(14, 10, 14, 8)
         };
-        _scanInput.Location = new Point(14, 10);
-        _scanInput.Size = new Size(300, 36);
+        TableLayoutPanel findLayout = new TableLayoutPanel
+        {
+            Dock = DockStyle.Top,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            ColumnCount = 3,
+            RowCount = 2,
+            Margin = Padding.Empty
+        };
+        findLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+        findLayout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        findLayout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        findLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        findLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+
+        _scanInput.Dock = DockStyle.Fill;
+        _scanInput.Margin = new Padding(0, 2, 8, 2);
+        _scanInput.MinimumSize = new Size(180, 0);
         _scanInput.KeyDown += (s, e) =>
         {
             if (e.KeyCode != Keys.Enter) return;
@@ -172,14 +264,29 @@ public sealed class POSForm : Form
             if (!_searchTerm.StartsWith("NEXAMART:", StringComparison.OrdinalIgnoreCase))
                 LoadProducts();
         };
-        _scanFeedback.Location = new Point(14, 49);
+
         Button decodeImage = Theme.ActionButton(LocaleService.T("pos.scan_image", "Scan Image"), "search");
-        decodeImage.Location = new Point(322, 11);
+        decodeImage.AutoSize = true;
+        decodeImage.Margin = new Padding(0, 2, 8, 2);
+        decodeImage.Anchor = AnchorStyles.Left | AnchorStyles.Top;
         decodeImage.Click += (s, e) => ScanFromImage();
+
         Button itemQr = Theme.ActionButton(LocaleService.T("pos.item_qr", "Item QR"), "product");
-        itemQr.Location = new Point(450, 11);
+        itemQr.AutoSize = true;
+        itemQr.Margin = new Padding(0, 2, 0, 2);
+        itemQr.Anchor = AnchorStyles.Left | AnchorStyles.Top;
         itemQr.Click += (s, e) => ShowItemQr();
-        findPanel.Controls.AddRange(new Control[] { _scanInput, _scanFeedback, decodeImage, itemQr });
+
+        _scanFeedback.AutoSize = true;
+        _scanFeedback.Margin = new Padding(2, 2, 0, 0);
+        _scanFeedback.Dock = DockStyle.Fill;
+
+        findLayout.Controls.Add(_scanInput, 0, 0);
+        findLayout.Controls.Add(decodeImage, 1, 0);
+        findLayout.Controls.Add(itemQr, 2, 0);
+        findLayout.Controls.Add(_scanFeedback, 0, 1);
+        findLayout.SetColumnSpan(_scanFeedback, 3);
+        findPanel.Controls.Add(findLayout);
         split.Panel1.Controls.Add(findPanel);
 
         split.Panel1.Controls.Add(_categoryStrip);
@@ -207,20 +314,40 @@ public sealed class POSForm : Form
         Panel cartBanner = new Panel
         {
             Dock = DockStyle.Top,
-            Height = 46,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
             BackColor = Theme.PrimarySoft,
             Padding = new Padding(14, 10, 14, 8)
         };
+        TableLayoutPanel cartBannerLayout = new TableLayoutPanel
+        {
+            Dock = DockStyle.Top,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            ColumnCount = 2,
+            RowCount = 1,
+            Margin = Padding.Empty
+        };
+        cartBannerLayout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        cartBannerLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+        cartBannerLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+
         Label cartTitle = new Label
         {
             Text = LocaleService.T("pos.current_sale", "CURRENT SALE"),
             Font = Theme.TouchFont,
             ForeColor = Theme.Primary,
-            Location = new Point(14, 11),
-            AutoSize = true
+            AutoSize = true,
+            Margin = new Padding(0, 2, 8, 0),
+            Anchor = AnchorStyles.Left
         };
-        _cartStatus.Location = new Point(170, 12);
-        cartBanner.Controls.AddRange(new Control[] { cartTitle, _cartStatus });
+        _cartStatus.AutoSize = true;
+        _cartStatus.Margin = new Padding(0, 3, 0, 0);
+        _cartStatus.Anchor = AnchorStyles.Left;
+
+        cartBannerLayout.Controls.Add(cartTitle, 0, 0);
+        cartBannerLayout.Controls.Add(_cartStatus, 1, 0);
+        cartBanner.Controls.Add(cartBannerLayout);
         split.Panel2.Controls.Add(cartBanner);
 
         _cartGrid.Dock = DockStyle.Fill;

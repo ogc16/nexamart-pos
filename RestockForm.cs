@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Drawing;
@@ -43,6 +43,8 @@ public sealed class RestockForm : Form
 
     private void BuildInterface()
     {
+        AutoScroll = true;
+
         TableLayoutPanel root = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
@@ -52,8 +54,8 @@ public sealed class RestockForm : Form
             Margin = Padding.Empty,
             Padding = new Padding(0)
         };
-        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 92));
-        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 360));
+        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
         root.Controls.Add(BuildStats(), 0, 0);
@@ -66,7 +68,9 @@ public sealed class RestockForm : Form
     {
         TableLayoutPanel panel = new TableLayoutPanel
         {
-            Dock = DockStyle.Fill,
+            Dock = DockStyle.Top,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
             ColumnCount = 3,
             RowCount = 1,
             BackColor = Theme.Background,
@@ -76,6 +80,7 @@ public sealed class RestockForm : Form
         panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.33f));
         panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.33f));
         panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.34f));
+        panel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         panel.Controls.Add(StatCard(_statReceived, Theme.Success), 0, 0);
         panel.Controls.Add(StatCard(_statSold, Theme.Warning), 1, 0);
         panel.Controls.Add(StatCard(_statMovements, Theme.Primary), 2, 0);
@@ -89,7 +94,7 @@ public sealed class RestockForm : Form
 
     private static Panel StatCard(Label valueLabel, Color accent)
     {
-        Panel card = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Margin = new Padding(0, 0, 10, 0), Padding = new Padding(12, 8, 12, 8) };
+        Panel card = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Margin = new Padding(0, 0, 10, 0), Padding = new Padding(12, 8, 12, 8), MinimumSize = new Size(0, 72) };
         Panel bar = new Panel { Dock = DockStyle.Left, Width = 4, BackColor = accent };
         Label caption = new Label { Text = valueLabel.Tag?.ToString() ?? "", Font = Theme.SmallFont, ForeColor = Theme.Muted, Dock = DockStyle.Bottom, Height = 18, TextAlign = ContentAlignment.MiddleLeft };
         valueLabel.Dock = DockStyle.Fill;
@@ -105,7 +110,9 @@ public sealed class RestockForm : Form
     {
         TableLayoutPanel panel = new TableLayoutPanel
         {
-            Dock = DockStyle.Fill,
+            Dock = DockStyle.Top,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
             ColumnCount = 2,
             RowCount = 1,
             BackColor = Theme.Background,
@@ -114,6 +121,7 @@ public sealed class RestockForm : Form
         };
         panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 58f));
         panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 42f));
+        panel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
         panel.Controls.Add(BuildReceiveCard(), 0, 0);
         panel.Controls.Add(BuildAdjustCard(), 1, 0);
