@@ -248,10 +248,20 @@ public sealed class MainForm : Form
     {
         Type type = typeof(T);
 
+        // Use the same cache for lookup and storage. Fall back to MdiChildren
+        // only if a form was closed outside this method.
+        if (_children.TryGetValue(type, out Form cached) && !cached.IsDisposed)
+        {
+            cached.Activate();
+            _statusText.Text = "Opened: " + cached.Text;
+            return cached;
+        }
+
         foreach (Form child in MdiChildren)
         {
             if (child.GetType() == type)
             {
+                _children[type] = child;
                 child.Activate();
                 _statusText.Text = "Opened: " + child.Text;
                 return child;
@@ -261,6 +271,7 @@ public sealed class MainForm : Form
         Form form = new T();
         form.MdiParent = this;
         form.WindowState = FormWindowState.Maximized;
+        form.FormClosed += (s, e) => _children.Remove(type);
         _children[type] = form;
         form.Show();
 
@@ -466,7 +477,11 @@ CREATE TABLE IF NOT EXISTS Sales (
     Discount      REAL    NOT NULL DEFAULT 0,
     Total         REAL    NOT NULL,
     PaymentMethod TEXT    NOT NULL,
-    Cashier       TEXT    NOT NULL DEFAULT 'Admin'
+    Cashier       TEXT    NOT NULL DEFAULT 'Admin',
+    RegisterId    INTEGER NOT NULL DEFAULT 1,
+    ShiftId       INTEGER NOT NULL DEFAULT 0,
+    Status        TEXT    NOT NULL DEFAULT 'Completed',
+    RefundedTotal REAL    NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS SaleItems (
@@ -475,7 +490,7 @@ CREATE TABLE IF NOT EXISTS SaleItems (
     ProductId   INTEGER NOT NULL REFERENCES Products(Id),
     ProductName TEXT    NOT NULL,
     UnitPrice   REAL    NOT NULL,
-    Quantity    INTEGER CHECK (Quantity > 0),
+    Quantity    INTEGER NOT NULL CHECK (Quantity > 0),
     LineTotal   REAL    NOT NULL
 );
 
@@ -493,6 +508,8 @@ CREATE INDEX IF NOT EXISTS idx_sales_date        ON Sales(SaleDate);
 CREATE INDEX IF NOT EXISTS idx_saleitems_sale    ON SaleItems(SaleId);
 CREATE INDEX IF NOT EXISTS idx_movements_product ON StockMovements(ProductId);
 ```
+
+The same columns are present in `schema.sql`, and the `ALTER TABLE` statements in `Database.ApplyMigrations()` remain idempotent for older databases. This keeps a fresh install and an upgraded install aligned with the verification query in Section 12.
 
 ### 8.3 Relationships
 
@@ -561,15 +578,17 @@ Operations performed:
    - insert a negative movement into `StockMovements`.
 4. Insert payment records.
 5. Update loyalty points where applicable.
-6. Commit the transaction.
-7. Write an audit log entry.
+6. Write the audit log entry using the same connection and transaction.
+7. Commit the transaction.
 8. If any step fails, roll back everything.
 
 Reference code:
 
 ```csharp
 using SqliteConnection connection = Database.Open();
-using SqliteTransaction transaction = connection.BeginTransaction();
+
+// BEGIN IMMEDIATE: reserve the write lock before generating the invoice number.
+using SqliteTransaction transaction = connection.BeginTransaction(deferred: false);
 
 try
 {
@@ -643,15 +662,35 @@ try
             throw new InvalidOperationException("Insufficient stock.");
     }
 
+    // Audit is inside the transaction: a logging failure rolls back the sale.
+    AuditService.Log(connection, transaction, "Sale", saleId.ToString(), "Complete", cashier,
+        afterJson: $"{{\"invoice\":\"{invoice}\",\"total\":{totals.Total}}}");
+
     transaction.Commit();
-    AuditService.Log("Sale", saleId.ToString(), "Complete", cashier);
 }
 catch
 {
-    transaction.Rollback();
+    try { transaction.Rollback(); } catch { }
     throw;
 }
 ```
+
+Invoice numbers are generated inside the same transaction. This is the helper referenced above:
+
+```csharp
+public static string NextInvoice(SqliteConnection connection, SqliteTransaction transaction)
+{
+    string today = DateTime.Today.ToString("yyyyMMdd");
+    using SqliteCommand command = connection.CreateCommand();
+    command.Transaction = transaction;
+    command.CommandText = "SELECT COUNT(*) FROM Sales WHERE InvoiceNo LIKE @prefix";
+    command.Parameters.AddWithValue("@prefix", "INV-" + today + "-%");
+    long sequence = Convert.ToInt64(command.ExecuteScalar()) + 1;
+    return $"INV-{today}-{sequence:D3}";
+}
+```
+
+Because transactions use `BEGIN IMMEDIATE`, two checkouts cannot read the same sequence value. The `UNIQUE` constraint on `Sales.InvoiceNo` is a final safeguard.
 
 The real application contains richer logic for promotions, tax categories, split payments, store credit, age restriction, loyalty points and admin stock overrides.
 
@@ -661,19 +700,27 @@ Stock receipts and adjustments are also transactional.
 
 ```csharp
 using SqliteConnection connection = Database.Open();
-using SqliteTransaction transaction = connection.BeginTransaction();
+
+// BEGIN IMMEDIATE locks writers before stock is read/compared.
+using SqliteTransaction transaction = connection.BeginTransaction(deferred: false);
 
 try
 {
+    int after = before + quantity;
+
     using (SqliteCommand update = connection.CreateCommand())
     {
         update.Transaction = transaction;
         update.CommandText =
-            "UPDATE Products SET StockLevel = StockLevel + @qty, Cost = @cost WHERE Id = @id";
-        update.Parameters.AddWithValue("@qty", quantity);
+            "UPDATE Products SET StockLevel = @after, Cost = @cost WHERE Id = @id AND StockLevel = @before";
+        update.Parameters.AddWithValue("@after", after);
         update.Parameters.AddWithValue("@cost", cost);
         update.Parameters.AddWithValue("@id", product.Id);
-        update.ExecuteNonQuery();
+        update.Parameters.AddWithValue("@before", before);
+
+        // Affected rows prove the product still exists and stock did not change.
+        if (update.ExecuteNonQuery() == 0)
+            throw new InvalidOperationException("Stock changed while posting the receipt.");
     }
 
     using (SqliteCommand movement = connection.CreateCommand())
@@ -689,12 +736,15 @@ try
         movement.ExecuteNonQuery();
     }
 
+    AuditService.Log(connection, transaction, "Stock", product.Id.ToString(),
+        "Restock", AppSession.CashierName, reference,
+        afterJson: $"{{\"qty\":{quantity},\"after\":{after}}}");
+
     transaction.Commit();
-    AuditService.Log("Stock", product.Id.ToString(), "Restock", AppSession.CashierName);
 }
 catch
 {
-    transaction.Rollback();
+    try { transaction.Rollback(); } catch { }
     throw;
 }
 ```
@@ -818,6 +868,8 @@ The following tests demonstrate that the application meets the requirements.
 | Add category | Product form → Category → `New...` → type `Fruit` → Save. | Category is saved and selected. |
 | Add product | Add `Bananas`, choose `Fruit`, set price and stock. | Product is saved and appears in product list/POS. |
 | Process sale | Add product to cart, enter payment, complete sale. | Invoice number generated; receipt shown; stock deducted. |
+| Rollback test | Enter an underpayment or force an insufficient-stock condition, then query the database. | No partial `Sales`, `SaleItems`, `Payments` or `StockMovements` rows remain. |
+| SQLite numeric conversion | Add a customer with whole-number loyalty/balance values and open POS/Customers. | Forms load without `InvalidCastException`; `Int64` values convert to `decimal` safely. |
 | Check database | Query `Sales` and `SaleItems`. | Sale header and lines are present. |
 | Check stock trail | Query `StockMovements`. | Negative movement with sale invoice reference is present. |
 | Receive stock | Restock form → choose product → enter quantity → post. | Product stock increases and positive movement is recorded. |
@@ -842,7 +894,7 @@ ORDER BY s.SaleDate DESC;
 ### Requirements
 
 - Windows 10/11.
-- .NET SDK 10 or later.
+- .NET 10 SDK with the Windows Desktop workload. The project target is exactly `net10.0-windows` in `NexaMartPOS.csproj`.
 - Visual Studio 2022/2025 or `dotnet` CLI.
 
 ### Steps
@@ -880,6 +932,7 @@ If a previous instance is still running, close it before building so that `NexaM
 | `Database.cs` | SQLite connection, schema initialization, helper methods and data retrieval. |
 | `schema.sql` | Relational database schema and seed data. |
 | `PosSaleService.cs` | Atomic sale posting, totals, stock checks and payment allocation. |
+| `AuditService.cs` | Non-transactional and transaction-bound audit writes. |
 | `Theme.cs` | Colours, fonts, reusable controls, ImageList, ListView and TreeView factories. |
 | `Models.cs` | Domain model classes such as `Product`, `Customer`, `CartLine` and `Sale`. |
 
@@ -887,6 +940,10 @@ If a previous instance is still running, close it before building so that `NexaM
 
 ## 15. Conclusion
 
-NexaMartPOS is a complete Windows Forms solution to a real retail transaction-processing problem. It provides an MDI-style workspace with multiple child forms, uses ListView, ImageList, TreeView, menus, toolbars and scrollable controls, and stores all records in a relational SQLite database.
+NexaMartPOS is a complete Windows Forms solution to a real retail transaction-processing problem. It provides a parent workspace with multiple child forms, uses ListView, ImageList, TreeView, menus, toolbars and scrollable controls, and stores all records in a relational SQLite database.
 
-The most important design feature is the atomic transaction: a sale writes its header, lines, payments, stock movements and audit entry together. This prevents inconsistent data and makes the application suitable for a real shop environment. The consistent theme, clear navigation, validation and refresh behaviour also satisfy the requirement for good look and feel and usability.
+The most important design feature is the atomic transaction: a sale writes its header, line items, payment records, stock movements and audit entry together. The audit row is written inside the same transaction, so a logging failure rolls the sale back instead of leaving a committed sale without an audit trail. Invoice generation also runs under `BEGIN IMMEDIATE` locking, and stock receipts use guarded updates with affected-row checks so concurrent changes cannot be silently overwritten.
+
+These design choices prevent inconsistent data and make the application suitable for a real shop environment. The consistent theme, clear navigation, validation, keyboard shortcuts and refresh behaviour also satisfy the requirement for good look and feel and usability.
+
+**End of reference answer.**

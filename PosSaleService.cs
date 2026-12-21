@@ -195,7 +195,10 @@ public static class PosSaleService
 
         string now = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
         using SqliteConnection connection = Database.Open();
-        using SqliteTransaction transaction = connection.BeginTransaction();
+
+        // BEGIN IMMEDIATE: reserve the write lock before generating the invoice
+        // number so concurrent checkouts cannot read the same COUNT() value.
+        using SqliteTransaction transaction = connection.BeginTransaction(deferred: false);
 
         try
         {
@@ -330,8 +333,11 @@ public static class PosSaleService
                 }
             }
 
+            // Audit must succeed with the sale, not after it.
+            AuditService.Log(connection, transaction, "Sale", saleId.ToString(), "Complete", cashier,
+                afterJson: $"{{\"invoice\":\"{invoice}\",\"total\":{totals.Total}}}", registerId: registerId);
+
             transaction.Commit();
-            AuditService.Log("Sale", saleId.ToString(), "Complete", cashier, afterJson: $"{{\"invoice\":\"{invoice}\",\"total\":{totals.Total}}}", registerId: registerId);
 
             return new SaleCompletion
             {

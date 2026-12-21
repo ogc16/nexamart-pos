@@ -359,18 +359,33 @@ public sealed class RestockForm : Form
         string reference = supplier + note;
 
         using SqliteConnection connection = Database.Open();
-        using SqliteTransaction transaction = connection.BeginTransaction();
+        // BEGIN IMMEDIATE locks writers before we read/compare stock levels.
+        using SqliteTransaction transaction = connection.BeginTransaction(deferred: false);
         try
         {
-            using (SqliteCommand update = connection.CreateCommand()) { update.Transaction = transaction; update.CommandText = "UPDATE Products SET StockLevel = StockLevel + @qty, Cost = @cost WHERE Id = @id"; update.Parameters.AddWithValue("@qty", quantity); update.Parameters.AddWithValue("@cost", cost); update.Parameters.AddWithValue("@id", product.Id); if (update.ExecuteNonQuery() == 0) throw new InvalidOperationException(LocaleService.T("restock.productNoLongerExists", "Product no longer exists.")); }
+            using (SqliteCommand update = connection.CreateCommand())
+            {
+                update.Transaction = transaction;
+                update.CommandText = "UPDATE Products SET StockLevel = @after, Cost = @cost WHERE Id = @id AND StockLevel = @before";
+                update.Parameters.AddWithValue("@after", after);
+                update.Parameters.AddWithValue("@cost", cost);
+                update.Parameters.AddWithValue("@id", product.Id);
+                update.Parameters.AddWithValue("@before", before);
+                if (update.ExecuteNonQuery() == 0)
+                    throw new InvalidOperationException(LocaleService.T("restock.stockChangedWhilePosting", "Stock changed while posting the receipt."));
+            }
             using (SqliteCommand movement = connection.CreateCommand()) { movement.Transaction = transaction; movement.CommandText = @"INSERT INTO StockMovements(ProductId, Change, Reason, Reference, CreatedAt) VALUES(@id, @change, 'Restock', @reference, @date)"; movement.Parameters.AddWithValue("@id", product.Id); movement.Parameters.AddWithValue("@change", quantity); movement.Parameters.AddWithValue("@reference", reference); movement.Parameters.AddWithValue("@date", DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss")); movement.ExecuteNonQuery(); }
+            AuditService.Log(connection, transaction, "Stock", product.Id.ToString(), "Restock", AppSession.CashierName, reference, afterJson: $"{{\"qty\":{quantity},\"after\":{after}}}");
             transaction.Commit();
-            AuditService.Log("Stock", product.Id.ToString(), "Restock", AppSession.CashierName, reference, afterJson: $"{{\"qty\":{quantity},\"after\":{after}}}");
             LoadProducts(product.Id); LoadMovements();
             MessageBox.Show(string.Format(LocaleService.T("restock.stockUpdatedReceipt", "Stock updated: {0} {1} -> {2} (+{3})"), product.Name, before, after, quantity), LocaleService.T("restock.stockUpdated", "Stock Updated"), MessageBoxButtons.OK, MessageBoxIcon.Information);
             ClearReceipt();
         }
-        catch (Exception exception) { transaction.Rollback(); MessageBox.Show(LocaleService.T("restock.stockReceiptRolledBack", "Stock receipt was rolled back.") + "\n\n" + exception.Message, LocaleService.T("restock.transactionFailed", "Transaction Failed"), MessageBoxButtons.OK, MessageBoxIcon.Error); }
+        catch (Exception exception)
+        {
+            try { transaction.Rollback(); } catch { }
+            MessageBox.Show(LocaleService.T("restock.stockReceiptRolledBack", "Stock receipt was rolled back.") + "\n\n" + exception.Message, LocaleService.T("restock.transactionFailed", "Transaction Failed"), MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
     }
 
     private void PostAdjustment(object sender, EventArgs e)
@@ -386,18 +401,32 @@ public sealed class RestockForm : Form
         string reference = string.IsNullOrWhiteSpace(_adjustNote.Text) ? "—" : _adjustNote.Text.Trim();
 
         using SqliteConnection connection = Database.Open();
-        using SqliteTransaction transaction = connection.BeginTransaction();
+        // BEGIN IMMEDIATE locks writers before we read/compare stock levels.
+        using SqliteTransaction transaction = connection.BeginTransaction(deferred: false);
         try
         {
-            using (SqliteCommand update = connection.CreateCommand()) { update.Transaction = transaction; update.CommandText = "UPDATE Products SET StockLevel = StockLevel + @change WHERE Id = @id AND StockLevel + @change >= 0"; update.Parameters.AddWithValue("@change", change); update.Parameters.AddWithValue("@id", product.Id); if (update.ExecuteNonQuery() == 0) throw new InvalidOperationException(LocaleService.T("restock.stockChangedWhilePosting", "Stock changed while posting the adjustment.")); }
+            using (SqliteCommand update = connection.CreateCommand())
+            {
+                update.Transaction = transaction;
+                update.CommandText = "UPDATE Products SET StockLevel = @after WHERE Id = @id AND StockLevel = @before AND @after >= 0";
+                update.Parameters.AddWithValue("@after", after);
+                update.Parameters.AddWithValue("@id", product.Id);
+                update.Parameters.AddWithValue("@before", before);
+                if (update.ExecuteNonQuery() == 0)
+                    throw new InvalidOperationException(LocaleService.T("restock.stockChangedWhilePosting", "Stock changed while posting the adjustment."));
+            }
             using (SqliteCommand movement = connection.CreateCommand()) { movement.Transaction = transaction; movement.CommandText = @"INSERT INTO StockMovements(ProductId, Change, Reason, Reference, CreatedAt) VALUES(@id, @change, @reason, @reference, @date)"; movement.Parameters.AddWithValue("@id", product.Id); movement.Parameters.AddWithValue("@change", change); movement.Parameters.AddWithValue("@reason", reason); movement.Parameters.AddWithValue("@reference", reference); movement.Parameters.AddWithValue("@date", DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss")); movement.ExecuteNonQuery(); }
+            AuditService.Log(connection, transaction, "Stock", product.Id.ToString(), "Adjust", AppSession.CashierName, reason, afterJson: $"{{\"change\":{change},\"after\":{after}}}");
             transaction.Commit();
-            AuditService.Log("Stock", product.Id.ToString(), "Adjust", AppSession.CashierName, reason, afterJson: $"{{\"change\":{change},\"after\":{after}}}");
             LoadProducts(product.Id); LoadMovements();
             MessageBox.Show(string.Format(LocaleService.T("restock.stockUpdatedAdjustment", "Stock updated: {0} {1} -> {2} ({3})"), product.Name, before, after, change.ToString("+0;-0;0")), LocaleService.T("restock.adjustmentPosted", "Adjustment Posted"), MessageBoxButtons.OK, MessageBoxIcon.Information);
             _adjustNote.Clear(); _reason.SelectedIndex = 0; _adjustQuantity.Value = -1;
         }
-        catch (Exception exception) { transaction.Rollback(); MessageBox.Show(LocaleService.T("restock.adjustmentRolledBack", "Adjustment was rolled back.") + "\n\n" + exception.Message, LocaleService.T("restock.transactionFailed", "Transaction Failed"), MessageBoxButtons.OK, MessageBoxIcon.Error); }
+        catch (Exception exception)
+        {
+            try { transaction.Rollback(); } catch { }
+            MessageBox.Show(LocaleService.T("restock.adjustmentRolledBack", "Adjustment was rolled back.") + "\n\n" + exception.Message, LocaleService.T("restock.transactionFailed", "Transaction Failed"), MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
     }
 
     private void ClearReceipt() { _supplier.Clear(); _note.Clear(); _quantity.Value = 1; _cost.Value = 0; }

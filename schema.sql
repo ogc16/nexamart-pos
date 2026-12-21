@@ -36,7 +36,11 @@ CREATE TABLE IF NOT EXISTS Sales (
     Discount      REAL    NOT NULL DEFAULT 0,
     Total         REAL    NOT NULL,
     PaymentMethod TEXT    NOT NULL,
-    Cashier       TEXT    NOT NULL DEFAULT 'Admin'
+    Cashier       TEXT    NOT NULL DEFAULT 'Admin',
+    RegisterId    INTEGER NOT NULL DEFAULT 1,
+    ShiftId       INTEGER NOT NULL DEFAULT 0,
+    Status        TEXT    NOT NULL DEFAULT 'Completed',
+    RefundedTotal REAL    NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS SaleItems (
