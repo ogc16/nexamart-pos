@@ -20,7 +20,7 @@ from reportlab.platypus import (
 )
 
 ROOT = Path(__file__).resolve().parent
-OUTPUT = ROOT.parent / "NexaMartPOS_Technical_Report.pdf"
+OUTPUT = ROOT / "dist" / "NexaMartPOS_Technical_Report.pdf"
 SCREENSHOTS = ROOT / "Screenshots"
 DATABASE = ROOT / "bin" / "Debug" / "net10.0-windows" / "Data" / "nexamart.db"
 
@@ -191,7 +191,7 @@ for objective in [
     "Record a sale with several line items, a customer, a payment method and VAT as ONE atomic database transaction.",
     "Keep a permanent audit trail of every stock movement (sale or supplier delivery).",
     "Provide an MDI workspace with separate forms for dashboard, products, sales, customers, history, reports and restocking.",
-    "Use standard WinForms controls required by the brief: ListView, ImageList, TreeView, menus, toolbars and scrollable panels.",
+    "Use standard WinForms controls: ListView, ImageList, TreeView, menus, toolbars and scrollable panels.",
     "Deliver a consistent, attractive and usable interface with validation and clear feedback.",
 ]:
     story.append(para("• " + objective))

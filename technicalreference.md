@@ -1,8 +1,8 @@
 # NexaMartPOS — Windows Forms Technical Reference
 
-> **Brief:** Design and develop a Windows Forms application that solves a real-life transaction-processing problem, uses an MDI parent with at least three child forms, uses standard Windows Forms controls such as ListView, ImageList, TreeView, menus, toolbars and scroll bars, connects to a relational database for saving and retrieving data, and has good look and feel/usability.
+> **Brief:** A Windows Forms application that solves a real-life transaction-processing problem, uses an MDI parent with at least three child forms, uses standard Windows Forms controls such as ListView, ImageList, TreeView, menus, toolbars and scroll bars, connects to a relational database for saving and retrieving data, and has good look and feel/usability.
 >
-> This document is a reference write-up for the **NexaMartPOS** application. It explains the design, implementation, database structure, transaction flow and verification. Code snippets are included so that the answer can be used as a model implementation.
+> This document is a reference write-up for the **NexaMartPOS** application. It explains the design, implementation, database structure, transaction flow and verification. Code snippets are included so that it can be used as a model implementation.
 
 ---
 
@@ -297,7 +297,7 @@ public sealed class POSForm : Form
 }
 ```
 
-> **Implementation note:** the live `MainForm.cs` uses true WinForms MDI (`IsMdiContainer = true`). The framework-created `MdiClient` remains a direct child of the parent, docked `Fill`, while a real `MenuStrip` (`Top`), `ToolStrip` (`Top`), styled app bar (`Top`), custom sidebar (`Left`) and real `StatusStrip` (`Bottom`) are docked around it. This leaves the `MdiClient` in the central workspace area. Every child form is assigned `MdiParent = this` and shown maximized. Reparenting the `MdiClient` is deliberately avoided: doing so makes `IsMdiContainer` false and causes `ArgumentException` on `MdiParent` project.
+> **Implementation note:** the live `MainForm.cs` uses true WinForms MDI (`IsMdiContainer = true`). The framework-created `MdiClient` remains a direct child of the parent, docked `Fill`, while a real `MenuStrip` (`Top`), `ToolStrip` (`Top`), styled app bar (`Top`), custom sidebar (`Left`) and real `StatusStrip` (`Bottom`) are docked around it. This leaves the `MdiClient` in the central workspace area. Every child form is assigned `MdiParent = this` and shown maximized. Reparenting the `MdiClient` is deliberately avoided: doing so makes `IsMdiContainer` false and causes `ArgumentException` when `MdiParent` is set.
 
 ---
 
@@ -878,7 +878,7 @@ The application uses a central `Theme` class to keep the interface consistent.
 
 ## 12. Testing and verification
 
-The following tests demonstrate that the application meets the requirements.
+The following tests demonstrate that the application meets the stated requirements.
 
 | Test case | Steps | Expected result |
 |---|---|---|
@@ -1019,4 +1019,4 @@ The application was verified with the test cases, SQL queries and screenshots in
 
 These design choices prevent inconsistent data and make the application suitable for a real shop environment. The consistent theme, clear navigation, validation, keyboard shortcuts and refresh behaviour also satisfy the requirement for good look and feel and usability.
 
-**End of reference answer.**
+**End of technical reference.**

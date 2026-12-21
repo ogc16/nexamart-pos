@@ -308,7 +308,7 @@ NexaMartPOS/
 
 ## Documentation
 
-- Technical report (design decisions, code listings, screenshots): `docs/NexaMartPOS_Technical_Report.pdf`
+- Technical reference: [technicalreference.md](technicalreference.md)
 - Contributing: [CONTRIBUTING.md](CONTRIBUTING.md)
 - Security policy: [SECURITY.md](SECURITY.md)
 - License: [MIT](LICENSE)
