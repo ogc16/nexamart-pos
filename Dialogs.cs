@@ -16,7 +16,7 @@ public sealed class ProductEditForm : Form
     private readonly TextBox _sku = new TextBox { Font = Theme.UiFont, Width = 160 };
     private readonly TextBox _barcode = new TextBox { Font = Theme.UiFont, Width = 160 };
     private readonly ComboBox _category = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.UiFont, Width = 180 };
-    private readonly ComboBox _department = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.UiFont, Width = 180 };
+    private readonly Button _newCategory = new Button { Text = "New...", Font = Theme.SmallFont, AutoSize = true, Height = 28, FlatStyle = FlatStyle.Flat, BackColor = Color.White, Cursor = Cursors.Hand };
     private readonly ComboBox _taxCategory = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.UiFont, Width = 180 };
     private readonly ComboBox _unit = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.UiFont, Width = 120 };
     private readonly NumericUpDown _price = NumericBox();
@@ -56,8 +56,7 @@ public sealed class ProductEditForm : Form
         AddRow(content, LocaleService.T("dialogs.product.name", "Product name *"), _name, ref y);
         AddRow(content, LocaleService.T("dialogs.product.sku", "SKU *"), _sku, ref y);
         AddRow(content, LocaleService.T("dialogs.product.barcode", "Barcode / UPC"), _barcode, ref y);
-        AddRow(content, LocaleService.T("dialogs.product.category", "Category"), _category, ref y);
-        AddRow(content, LocaleService.T("dialogs.product.department", "Department"), _department, ref y);
+        AddCategoryRow(content, ref y);
         AddRow(content, LocaleService.T("dialogs.product.icon", "Icon"), _icon, ref y);
         y += 6; AddSection(content, LocaleService.T("dialogs.product.pricingTax", "Pricing & Tax"), ref y);
         AddRow(content, LocaleService.T("dialogs.product.sellingPrice", "Selling price"), _price, ref y);
@@ -91,6 +90,17 @@ public sealed class ProductEditForm : Form
         panel.Controls.Add(control);
         y += 36;
     }
+
+    private void AddCategoryRow(Panel panel, ref int y)
+    {
+        panel.Controls.Add(new Label { Text = LocaleService.T("dialogs.product.category", "Category"), Font = Theme.SmallFont, ForeColor = Theme.Muted, Location = new Point(24, y + 4), AutoSize = true });
+        _category.Location = new Point(220, y);
+        _newCategory.Location = new Point(410, y - 1);
+        _newCategory.Click += (s, e) => CreateCategory();
+        panel.Controls.Add(_category);
+        panel.Controls.Add(_newCategory);
+        y += 36;
+    }
     private static void AddCheckRow(Panel panel, CheckBox a, CheckBox b, ref int y)
     {
         a.Location = new Point(220, y + 2); b.Location = new Point(380, y + 2);
@@ -98,10 +108,86 @@ public sealed class ProductEditForm : Form
         y += 34;
     }
 
+    private void LoadCategories(int? selectId = null)
+    {
+        object previous = selectId.HasValue ? (object)selectId.Value : _category.SelectedValue;
+        DataTable categories = Database.Query("SELECT Id, Name FROM Categories ORDER BY Name");
+        _category.DataSource = categories;
+        _category.DisplayMember = "Name";
+        _category.ValueMember = "Id";
+        if (previous != null)
+        {
+            try { _category.SelectedValue = Convert.ToInt32(previous); } catch { }
+        }
+        if (_category.SelectedIndex < 0 && _category.Items.Count > 0) _category.SelectedIndex = 0;
+    }
+
+    private void CreateCategory()
+    {
+        using Form prompt = new Form
+        {
+            Text = "New Category",
+            FormBorderStyle = FormBorderStyle.FixedDialog,
+            StartPosition = FormStartPosition.CenterParent,
+            ClientSize = new Size(360, 150),
+            MinimizeBox = false,
+            MaximizeBox = false,
+            BackColor = Color.White,
+            Font = Theme.UiFont
+        };
+
+        Label label = new Label { Text = "Category name", AutoSize = true, Location = new Point(16, 18), ForeColor = Theme.Muted };
+        TextBox nameBox = new TextBox { Location = new Point(16, 42), Width = 320, Font = Theme.UiFont };
+        Button save = Theme.ActionButton("Save", "add", true);
+        save.Location = new Point(16, 86);
+        save.Size = new Size(100, 34);
+        Button cancel = Theme.ActionButton("Cancel", "exit");
+        cancel.Location = new Point(124, 86);
+        cancel.Size = new Size(100, 34);
+
+        save.Click += (s, e) =>
+        {
+            string name = (nameBox.Text ?? string.Empty).Trim();
+            if (string.IsNullOrWhiteSpace(name))
+            {
+                MessageBox.Show(prompt, "Category name is required.", "Validation", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            try
+            {
+                object existing = Database.Scalar("SELECT Id FROM Categories WHERE lower(Name)=lower(@n) LIMIT 1",
+                    cmd => cmd.Parameters.AddWithValue("@n", name));
+                if (existing != null && existing != DBNull.Value)
+                {
+                    LoadCategories(Convert.ToInt32(existing));
+                    prompt.DialogResult = DialogResult.OK;
+                    prompt.Close();
+                    return;
+                }
+
+                Database.Execute("INSERT INTO Categories(Name) VALUES(@n)", cmd => cmd.Parameters.AddWithValue("@n", name));
+                object newId = Database.Scalar("SELECT Id FROM Categories WHERE lower(Name)=lower(@n) LIMIT 1",
+                    cmd => cmd.Parameters.AddWithValue("@n", name));
+                LoadCategories(newId != null && newId != DBNull.Value ? Convert.ToInt32(newId) : (int?)null);
+                prompt.DialogResult = DialogResult.OK;
+                prompt.Close();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(prompt, "Category could not be saved.\n\n" + ex.Message, "Database Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        };
+        cancel.Click += (s, e) => { prompt.DialogResult = DialogResult.Cancel; prompt.Close(); };
+
+        prompt.Controls.AddRange(new Control[] { label, nameBox, save, cancel });
+        prompt.AcceptButton = save;
+        prompt.CancelButton = cancel;
+        prompt.ShowDialog(this);
+    }
+
     private void LoadData()
     {
-        _category.DataSource = Database.Query("SELECT Id, Name FROM Categories ORDER BY Name"); _category.DisplayMember = "Name"; _category.ValueMember = "Id";
-        _department.DataSource = Database.Query("SELECT Id, Name FROM Departments ORDER BY Name"); _department.DisplayMember = "Name"; _department.ValueMember = "Id";
+        LoadCategories();
         _taxCategory.DataSource = Database.Query("SELECT Id, Name FROM TaxCategories ORDER BY Id"); _taxCategory.DisplayMember = "Name"; _taxCategory.ValueMember = "Id";
         _unit.Items.AddRange(new object[] { "each", "kg", "lb", "oz", "pack", "case" });
         _icon.Items.AddRange(new object[] { "product", "drink", "snack", "grocery", "care", "home", "stationery", "tech", "fresh" });
@@ -110,13 +196,12 @@ public sealed class ProductEditForm : Form
         {
             _price.Value = 100; _cost.Value = 60; _reorder.Value = 5; _icon.SelectedIndex = 0; _unit.SelectedIndex = 0;
             if (_category.Items.Count > 0) _category.SelectedIndex = 0;
-            if (_department.Items.Count > 0) _department.SelectedIndex = 0;
             if (_taxCategory.Items.Count > 0) _taxCategory.SelectedIndex = 0;
             return;
         }
 
         _name.Text = _product.Name; _sku.Text = _product.Sku; _barcode.Text = _product.Barcode;
-        _category.SelectedValue = _product.CategoryId; _department.SelectedValue = _product.DepartmentId; _taxCategory.SelectedValue = _product.TaxCategoryId;
+        _category.SelectedValue = _product.CategoryId; _taxCategory.SelectedValue = _product.TaxCategoryId;
         _price.Value = _product.Price; _cost.Value = _product.Cost; _stock.Value = _product.StockLevel; _reorder.Value = _product.ReorderLevel;
         _deposit.Value = _product.DepositAmount; _minAge.Value = Math.Max(0, Math.Min(99, _product.MinAge));
         _weighted.Checked = _product.IsWeighted; _ageRestricted.Checked = _product.IsAgeRestricted; _snap.Checked = _product.IsSnapEligible; _active.Checked = _product.IsActive;
@@ -136,11 +221,12 @@ public sealed class ProductEditForm : Form
                 : @"UPDATE Products SET Name=@n,Sku=@s,Barcode=@b,CategoryId=@c,DepartmentId=@d,TaxCategoryId=@t,Unit=@u,IsWeighted=@w,IsAgeRestricted=@ar,MinAge=@ma,IsSnapEligible=@snap,DepositAmount=@dep,IsActive=@act,Price=@p,Cost=@co,StockLevel=@st,ReorderLevel=@r,ImageKey=@i WHERE Id=@id";
             Database.Execute(sql, cmd =>
             {
+                int categoryId = Convert.ToInt32(_category.SelectedValue ?? 1);
                 cmd.Parameters.AddWithValue("@n", _name.Text.Trim());
                 cmd.Parameters.AddWithValue("@s", _sku.Text.Trim().ToUpperInvariant());
                 cmd.Parameters.AddWithValue("@b", (_barcode.Text ?? "").Trim());
-                cmd.Parameters.AddWithValue("@c", _category.SelectedValue ?? 1);
-                cmd.Parameters.AddWithValue("@d", _department.SelectedValue ?? 1);
+                cmd.Parameters.AddWithValue("@c", categoryId);
+                cmd.Parameters.AddWithValue("@d", categoryId); // Department treated as same as Category
                 cmd.Parameters.AddWithValue("@t", _taxCategory.SelectedValue ?? 1);
                 cmd.Parameters.AddWithValue("@u", _unit.SelectedItem?.ToString() ?? "each");
                 cmd.Parameters.AddWithValue("@w", _weighted.Checked ? 1 : 0);

@@ -34,6 +34,7 @@ public sealed class TransactionsForm : Form
         DateTime today = DateTime.Today;
         _from.Value = new DateTime(today.Year, today.Month, 1);
         _to.Value = today;
+        VisibleChanged += (s, e) => { if (Visible && IsHandleCreated && !_loading) ApplyFilter(); };
         ApplyFilter();
     }
 

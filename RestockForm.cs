@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Drawing;
@@ -10,17 +10,24 @@ namespace NexaMartPOS;
 
 public sealed class RestockForm : Form
 {
-    private readonly ComboBox _products = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.UiFont, Width = 230 };
-    private readonly ComboBox _adjustProducts = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.UiFont, Width = 230 };
-    private readonly TextBox _supplier = Theme.SearchBox(LocaleService.T("restock.supplierNameOptional", "Supplier name (optional)"));
-    private readonly NumericUpDown _quantity = new NumericUpDown { Minimum = 1, Maximum = 10000, Value = 1, Font = Theme.UiFont, Width = 80 };
-    private readonly NumericUpDown _cost = new NumericUpDown { Minimum = 0, Maximum = 100000, DecimalPlaces = 2, Font = Theme.UiFont, Width = 110 };
-    private readonly TextBox _note = Theme.SearchBox(LocaleService.T("restock.noteOptional", "Note (optional)"));
-    private readonly NumericUpDown _adjustQuantity = new NumericUpDown { Minimum = -10000, Maximum = 10000, Value = -1, Font = Theme.UiFont, Width = 90 };
-    private readonly ComboBox _reason = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.UiFont, Width = 170, Items = { "Damaged", "Expired", "Theft", "Count Correction", "Found" } };
-    private readonly TextBox _adjustNote = Theme.SearchBox(LocaleService.T("restock.noteOptional", "Note (optional)"));
+    private readonly ComboBox _products = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.UiFont, Width = 320 };
+    private readonly ComboBox _adjustProducts = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.UiFont, Width = 320 };
+    private readonly TextBox _supplier = new TextBox { Font = Theme.UiFont, Width = 320 };
+    private readonly NumericUpDown _quantity = new NumericUpDown { Minimum = 1, Maximum = 10000, Value = 1, Font = Theme.UiFont, Width = 140 };
+    private readonly NumericUpDown _cost = new NumericUpDown { Minimum = 0, Maximum = 1000000, DecimalPlaces = 2, Font = Theme.UiFont, Width = 140 };
+    private readonly TextBox _note = new TextBox { Font = Theme.UiFont, Width = 320 };
+    private readonly NumericUpDown _adjustQuantity = new NumericUpDown { Minimum = -10000, Maximum = 10000, Value = -1, Font = Theme.UiFont, Width = 140 };
+    private readonly ComboBox _reason = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.UiFont, Width = 320 };
+    private readonly TextBox _adjustNote = new TextBox { Font = Theme.UiFont, Width = 320 };
     private readonly DataGridView _movements = new DataGridView();
     private readonly Label _footer = new Label { Dock = DockStyle.Fill, Font = Theme.SmallFont, ForeColor = Theme.Muted, TextAlign = ContentAlignment.MiddleLeft };
+
+    private readonly Label _receiveStockInfo = new Label { AutoSize = true, Font = Theme.SmallFont, ForeColor = Theme.Muted, Margin = new Padding(0, 6, 0, 0) };
+    private readonly Label _adjustStockInfo = new Label { AutoSize = true, Font = Theme.SmallFont, ForeColor = Theme.Muted, Margin = new Padding(0, 6, 0, 0) };
+    private readonly Label _statReceived = MakeStat("0", "Received today");
+    private readonly Label _statSold = MakeStat("0", "Sold today");
+    private readonly Label _statMovements = MakeStat("0", "Movements shown");
+
     private List<Product> _productList = new List<Product>();
 
     public RestockForm() : this(0) { }
@@ -36,77 +43,260 @@ public sealed class RestockForm : Form
 
     private void BuildInterface()
     {
-        TableLayoutPanel root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 4, BackColor = Theme.Background, Margin = Padding.Empty };
-        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 144));
-        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 36));
+        TableLayoutPanel root = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 1,
+            RowCount = 3,
+            BackColor = Theme.Background,
+            Margin = Padding.Empty,
+            Padding = new Padding(0)
+        };
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 92));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 360));
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 34));
 
-        TabControl tabs = new TabControl { Dock = DockStyle.Fill, Margin = new Padding(16, 12, 16, 20), Font = Theme.UiFont };
-        TabPage receive = new TabPage(LocaleService.T("restock.receiveStock", "Receive Stock")) { BackColor = Color.White, Padding = new Padding(10, 8, 10, 8) };
-        TabPage adjust = new TabPage(LocaleService.T("restock.adjustStock", "Adjust Stock")) { BackColor = Color.White, Padding = new Padding(10, 8, 10, 8) };
-        receive.Controls.Add(BuildReceiptRow());
-        adjust.Controls.Add(BuildAdjustRow());
-        tabs.TabPages.Add(receive); tabs.TabPages.Add(adjust);
-        root.Controls.Add(tabs, 0, 0);
-
-        root.Controls.Add(new Label { Text = LocaleService.T("restock.recentStockMovements", "Recent Stock Movements"), Font = Theme.SectionFont, ForeColor = Theme.Muted, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, Margin = new Padding(16, 8, 16, 6) }, 0, 1);
-
-        Panel gridHost = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Margin = new Padding(16, 0, 16, 0), Padding = new Padding(8) };
-        Theme.StyleGrid(_movements);
-        _movements.Dock = DockStyle.Fill; _movements.Margin = Padding.Empty; _movements.RowTemplate.Height = 32; _movements.ColumnHeadersHeight = 34;
-        _movements.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = LocaleService.T("restock.date", "Date"), Width = 170, ReadOnly = true });
-        _movements.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = LocaleService.T("restock.product", "Product"), AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill, MinimumWidth = 160, ReadOnly = true });
-        _movements.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = LocaleService.T("restock.change", "Change"), Width = 84, ReadOnly = true, DefaultCellStyle = new DataGridViewCellStyle { Alignment = DataGridViewContentAlignment.MiddleRight } });
-        _movements.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = LocaleService.T("restock.reason", "Reason"), Width = 130, ReadOnly = true });
-        _movements.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = LocaleService.T("restock.reference", "Reference"), Width = 170, ReadOnly = true });
-        _movements.CellFormatting += MovementsCellFormatting;
-        gridHost.Controls.Add(_movements);
-        root.Controls.Add(gridHost, 0, 2);
-
-        Panel footer = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Padding = new Padding(16, 0, 16, 0), Margin = Padding.Empty };
-        footer.Controls.Add(_footer);
-        root.Controls.Add(footer, 0, 3);
+        root.Controls.Add(BuildStats(), 0, 0);
+        root.Controls.Add(BuildActionArea(), 0, 1);
+        root.Controls.Add(BuildMovementsArea(), 0, 2);
         Controls.Add(root);
     }
 
-    private FlowLayoutPanel BuildReceiptRow() => BuildActionRow(new[] { Field(LocaleService.T("restock.product", "Product"), _products), Field(LocaleService.T("restock.supplier", "Supplier"), _supplier, 150), Field(LocaleService.T("restock.quantity", "Quantity"), _quantity, 80), Field(LocaleService.T("restock.costPriceKsh", "Cost Price (KSh)"), _cost, 110), Field(LocaleService.T("restock.note", "Note"), _note, 160) }, LocaleService.T("restock.postStockReceipt", "Post Stock Receipt"), PostReceipt);
-    private FlowLayoutPanel BuildAdjustRow() => BuildActionRow(new[] { Field(LocaleService.T("restock.product", "Product"), _adjustProducts), Field(LocaleService.T("restock.reason", "Reason"), _reason, 170), Field(LocaleService.T("restock.quantityPlusMinus", "Quantity (+/-)"), _adjustQuantity, 90), Field(LocaleService.T("restock.note", "Note"), _adjustNote, 200) }, LocaleService.T("restock.postAdjustment", "Post Adjustment"), PostAdjustment);
-
-    private FlowLayoutPanel BuildActionRow(Control[] fields, string actionText, EventHandler onClick)
+    private Control BuildStats()
     {
-        FlowLayoutPanel row = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.LeftToRight, WrapContents = false, AutoScroll = true, BackColor = Color.White, Margin = Padding.Empty, Padding = Padding.Empty };
-        foreach (Control f in fields) row.Controls.Add(f);
-        Button post = Theme.ActionButton(actionText, "add", true); post.AutoSize = false; post.Size = new Size(160, 36); post.Margin = new Padding(4, 22, 0, 0); post.Click += onClick;
-        row.Controls.Add(Field(" ", post, 160, 22));
-        return row;
+        TableLayoutPanel panel = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 3,
+            RowCount = 1,
+            BackColor = Theme.Background,
+            Padding = new Padding(16, 12, 16, 0),
+            Margin = Padding.Empty
+        };
+        panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.33f));
+        panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.33f));
+        panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.34f));
+        panel.Controls.Add(StatCard(_statReceived, Theme.Success), 0, 0);
+        panel.Controls.Add(StatCard(_statSold, Theme.Warning), 1, 0);
+        panel.Controls.Add(StatCard(_statMovements, Theme.Primary), 2, 0);
+        return panel;
     }
 
-    private static Panel Field(string caption, Control control, int width = 230, int topMargin = 0)
+    private static Label MakeStat(string value, string caption)
     {
-        Panel panel = new Panel { Size = new Size(width + 8, 74), Margin = new Padding(0, 0, 8, 0), BackColor = Color.White };
-        Label label = new Label { Text = caption, Font = Theme.TinyFont, ForeColor = Theme.Muted, Location = new Point(0, 4), AutoSize = true };
-        control.Width = width; control.Location = new Point(0, 22 + topMargin);
-        panel.Controls.Add(label); panel.Controls.Add(control);
+        return new Label { Text = value, Font = Theme.Sans(16F, FontStyle.Bold), ForeColor = Theme.Ink, Tag = caption, AutoSize = true };
+    }
+
+    private static Panel StatCard(Label valueLabel, Color accent)
+    {
+        Panel card = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Margin = new Padding(0, 0, 10, 0), Padding = new Padding(12, 8, 12, 8) };
+        Panel bar = new Panel { Dock = DockStyle.Left, Width = 4, BackColor = accent };
+        Label caption = new Label { Text = valueLabel.Tag?.ToString() ?? "", Font = Theme.SmallFont, ForeColor = Theme.Muted, Dock = DockStyle.Bottom, Height = 18, TextAlign = ContentAlignment.MiddleLeft };
+        valueLabel.Dock = DockStyle.Fill;
+        valueLabel.TextAlign = ContentAlignment.MiddleLeft;
+        valueLabel.AutoSize = false;
+        card.Controls.Add(valueLabel);
+        card.Controls.Add(caption);
+        card.Controls.Add(bar);
+        return card;
+    }
+
+    private Control BuildActionArea()
+    {
+        TableLayoutPanel panel = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 2,
+            RowCount = 1,
+            BackColor = Theme.Background,
+            Padding = new Padding(16, 0, 16, 8),
+            Margin = Padding.Empty
+        };
+        panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 58f));
+        panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 42f));
+
+        panel.Controls.Add(BuildReceiveCard(), 0, 0);
+        panel.Controls.Add(BuildAdjustCard(), 1, 0);
+        return panel;
+    }
+
+    private Control BuildReceiveCard()
+    {
+        Panel card = Card(LocaleService.T("restock.receiveStock", "Receive Stock"), "Add supplier deliveries into stock and update product cost.");
+        TableLayoutPanel form = FormGrid(6);
+        int r = 0;
+        AddField(form, r++, LocaleService.T("restock.product", "Product"), _products, _receiveStockInfo);
+        AddField(form, r++, LocaleService.T("restock.supplier", "Supplier"), _supplier);
+        AddField(form, r++, LocaleService.T("restock.quantity", "Quantity received"), _quantity);
+        AddField(form, r++, LocaleService.T("restock.costPriceKsh", "New cost price"), _cost);
+        AddField(form, r++, LocaleService.T("restock.note", "Note (optional)"), _note);
+
+        Button post = Theme.ActionButton(LocaleService.T("restock.postStockReceipt", "Post Stock Receipt"), "add", true);
+        post.AutoSize = false;
+        post.Height = 38;
+        post.Width = 180;
+        post.Margin = new Padding(0, 10, 0, 0);
+        post.Click += PostReceipt;
+        FlowLayoutPanel actions = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.LeftToRight, AutoSize = true, Margin = Padding.Empty };
+        actions.Controls.Add(post);
+
+        form.Controls.Add(new Label { Text = "", AutoSize = true }, 0, r);
+        form.Controls.Add(actions, 1, r);
+
+        card.Controls.Add(form);
+        return card;
+    }
+
+    private Control BuildAdjustCard()
+    {
+        Panel card = Card(LocaleService.T("restock.adjustStock", "Adjust Stock"), "Record damage, expiry, theft, count corrections, or found stock.");
+        TableLayoutPanel form = FormGrid(5);
+        int r = 0;
+        AddField(form, r++, LocaleService.T("restock.product", "Product"), _adjustProducts, _adjustStockInfo);
+        AddField(form, r++, LocaleService.T("restock.reason", "Reason"), _reason);
+        AddField(form, r++, LocaleService.T("restock.quantityPlusMinus", "Quantity (+/-)"), _adjustQuantity);
+        AddField(form, r++, LocaleService.T("restock.note", "Note (optional)"), _adjustNote);
+
+        _reason.Items.Clear();
+        _reason.Items.AddRange(new object[] { "Damaged", "Expired", "Theft", "Count Correction", "Found" });
+        _reason.SelectedIndex = 0;
+
+        Button post = Theme.ActionButton(LocaleService.T("restock.postAdjustment", "Post Adjustment"), "add", true);
+        post.AutoSize = false;
+        post.Height = 38;
+        post.Width = 170;
+        post.Margin = new Padding(0, 10, 0, 0);
+        post.Click += PostAdjustment;
+        FlowLayoutPanel actions = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.LeftToRight, AutoSize = true, Margin = Padding.Empty };
+        actions.Controls.Add(post);
+
+        form.Controls.Add(new Label { Text = "", AutoSize = true }, 0, r);
+        form.Controls.Add(actions, 1, r);
+
+        card.Controls.Add(form);
+        return card;
+    }
+
+    private static Panel Card(string title, string subtitle)
+    {
+        Panel card = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Margin = new Padding(0, 0, 10, 0), Padding = new Padding(16) };
+        Label heading = new Label { Text = title, Font = Theme.Sans(13F, FontStyle.Bold), ForeColor = Theme.Ink, AutoSize = true, Dock = DockStyle.Top };
+        Label sub = new Label { Text = subtitle, Font = Theme.SmallFont, ForeColor = Theme.Muted, AutoSize = true, Dock = DockStyle.Top, Padding = new Padding(0, 2, 0, 10) };
+        card.Controls.Add(new Panel { Dock = DockStyle.Top, Height = 8 });
+        card.Controls.Add(sub);
+        card.Controls.Add(heading);
+        return card;
+    }
+
+    private static TableLayoutPanel FormGrid(int rows)
+    {
+        TableLayoutPanel grid = new TableLayoutPanel { Dock = DockStyle.Top, ColumnCount = 2, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Margin = Padding.Empty, Padding = Padding.Empty };
+        grid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 140));
+        grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        for (int i = 0; i < rows; i++) grid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        return grid;
+    }
+
+    private static void AddField(TableLayoutPanel grid, int row, string caption, Control control, Label hint = null)
+    {
+        Label label = new Label { Text = caption, AutoSize = true, ForeColor = Theme.Muted, Font = Theme.SmallFont, Margin = new Padding(0, 8, 8, 0) };
+        control.Margin = new Padding(0, 4, 0, 2);
+        control.Dock = DockStyle.Top;
+        grid.Controls.Add(label, 0, row);
+        if (hint == null)
+        {
+            grid.Controls.Add(control, 1, row);
+        }
+        else
+        {
+            FlowLayoutPanel wrap = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false, Margin = Padding.Empty };
+            wrap.Controls.Add(control);
+            wrap.Controls.Add(hint);
+            grid.Controls.Add(wrap, 1, row);
+        }
+    }
+
+    private Control BuildMovementsArea()
+    {
+        TableLayoutPanel panel = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 1,
+            RowCount = 3,
+            BackColor = Theme.Background,
+            Padding = new Padding(16, 0, 16, 12),
+            Margin = Padding.Empty
+        };
+        panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 30));
+        panel.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));
+
+        Label title = new Label { Text = LocaleService.T("restock.recentStockMovements", "Recent Stock Movements"), Font = Theme.SectionFont, ForeColor = Theme.Muted, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, Margin = Padding.Empty };
+        panel.Controls.Add(title, 0, 0);
+
+        Panel gridHost = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Padding = new Padding(8), Margin = Padding.Empty };
+        Theme.StyleGrid(_movements);
+        _movements.Dock = DockStyle.Fill;
+        _movements.Margin = Padding.Empty;
+        _movements.RowTemplate.Height = 32;
+        _movements.ColumnHeadersHeight = 34;
+        _movements.AutoGenerateColumns = false;
+        _movements.Columns.Clear();
+        _movements.Columns.Add(new DataGridViewTextBoxColumn { Name = "Date", HeaderText = LocaleService.T("restock.date", "Date"), Width = 170, ReadOnly = true });
+        _movements.Columns.Add(new DataGridViewTextBoxColumn { Name = "Product", HeaderText = LocaleService.T("restock.product", "Product"), AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill, MinimumWidth = 180, ReadOnly = true });
+        _movements.Columns.Add(new DataGridViewTextBoxColumn { Name = "Change", HeaderText = LocaleService.T("restock.change", "Change"), Width = 90, ReadOnly = true, DefaultCellStyle = new DataGridViewCellStyle { Alignment = DataGridViewContentAlignment.MiddleRight } });
+        _movements.Columns.Add(new DataGridViewTextBoxColumn { Name = "Reason", HeaderText = LocaleService.T("restock.reason", "Reason"), Width = 140, ReadOnly = true });
+        _movements.Columns.Add(new DataGridViewTextBoxColumn { Name = "Reference", HeaderText = LocaleService.T("restock.reference", "Reference"), Width = 260, ReadOnly = true });
+        _movements.CellFormatting += MovementsCellFormatting;
+        gridHost.Controls.Add(_movements);
+        panel.Controls.Add(gridHost, 0, 1);
+
+        Panel footer = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Padding = new Padding(10, 0, 10, 0), Margin = Padding.Empty };
+        footer.Controls.Add(_footer);
+        panel.Controls.Add(footer, 0, 2);
         return panel;
     }
 
     private void LoadProducts(int selectedId)
     {
         _productList = Database.GetProducts();
-        _products.DataSource = _productList.ToList(); _products.DisplayMember = "Name"; _products.ValueMember = "Id";
-        _adjustProducts.DataSource = _productList.ToList(); _adjustProducts.DisplayMember = "Name"; _adjustProducts.ValueMember = "Id";
+        _products.DataSource = _productList.ToList();
+        _products.DisplayMember = "Name";
+        _products.ValueMember = "Id";
+
+        _adjustProducts.DataSource = _productList.ToList();
+        _adjustProducts.DisplayMember = "Name";
+        _adjustProducts.ValueMember = "Id";
+
+        _products.SelectedIndexChanged += (s, e) => UpdateProductInfo(_products, _receiveStockInfo, showCost: true);
+        _adjustProducts.SelectedIndexChanged += (s, e) => UpdateProductInfo(_adjustProducts, _adjustStockInfo, showCost: false);
+
         if (_productList.Count == 0) return;
-        Product selected = selectedId > 0 ? _productList.FirstOrDefault(p => p.Id == selectedId) : null;
-        int index = selected == null ? 0 : _productList.IndexOf(selected);
-        _products.SelectedIndex = index; _adjustProducts.SelectedIndex = index;
+        Product selected = selectedId > 0 ? _productList.FirstOrDefault(p => p.Id == selectedId) : _productList.FirstOrDefault();
+        int index = selected == null ? 0 : Math.Max(0, _productList.IndexOf(selected));
+        _products.SelectedIndex = index;
+        _adjustProducts.SelectedIndex = index;
+        UpdateProductInfo(_products, _receiveStockInfo, showCost: true);
+        UpdateProductInfo(_adjustProducts, _adjustStockInfo, showCost: false);
+    }
+
+    private void UpdateProductInfo(ComboBox combo, Label label, bool showCost)
+    {
+        Product product = SelectedProduct(combo);
+        if (product == null) { label.Text = ""; return; }
+        string stock = "Current stock: " + product.StockLevel;
+        string sku = string.IsNullOrWhiteSpace(product.Sku) ? "" : "  |  SKU: " + product.Sku;
+        string cost = showCost ? "  |  Cost: " + Theme.Money(product.Cost) : "";
+        label.Text = stock + sku + cost;
+        if (showCost) _cost.Value = Math.Max(_cost.Minimum, Math.Min(_cost.Maximum, product.Cost));
     }
 
     private Product SelectedProduct(ComboBox combo)
     {
         if (combo.SelectedValue == null) return null;
-        int id = Convert.ToInt32(combo.SelectedValue);
-        return _productList.FirstOrDefault(p => p.Id == id);
+        if (combo.SelectedValue is int idInt) return _productList.FirstOrDefault(p => p.Id == idInt);
+        if (int.TryParse(combo.SelectedValue.ToString(), out int id)) return _productList.FirstOrDefault(p => p.Id == id);
+        return combo.SelectedItem as Product;
     }
 
     private void LoadMovements()
@@ -120,9 +310,13 @@ public sealed class RestockForm : Form
             int change = Convert.ToInt32(row["Change"]);
             _movements.Rows.Add(FormatDate(row["CreatedAt"]), row["Product"].ToString(), (change > 0 ? "+" : string.Empty) + change, row["Reason"].ToString(), ShortReference(row["Reference"].ToString()));
         }
+
         decimal received = Convert.ToDecimal(Database.Scalar(@"SELECT IFNULL(SUM(Change),0) FROM StockMovements WHERE date(CreatedAt)=date('now','localtime') AND Change>0"));
-        decimal sold = Convert.ToDecimal(Database.Scalar(@"SELECT IFNULL(SUM(Change),0) FROM StockMovements WHERE date(CreatedAt)=date('now','localtime') AND lower(Reason)='sale'"));
-        _footer.Text = string.Format(LocaleService.T("restock.receivedTodaySoldToday", "Received Today +{0:0} | Sold Today {1:0}"), received, sold);
+        decimal sold = Math.Abs(Convert.ToDecimal(Database.Scalar(@"SELECT IFNULL(SUM(Change),0) FROM StockMovements WHERE date(CreatedAt)=date('now','localtime') AND lower(Reason)='sale'")));
+        _statReceived.Text = "+" + received.ToString("0");
+        _statSold.Text = sold.ToString("0");
+        _statMovements.Text = table.Rows.Count.ToString();
+        _footer.Text = string.Format(LocaleService.T("restock.receivedTodaySoldToday", "Received today: +{0:0}   |   Sold today: {1:0}   |   Showing latest {2} movements"), received, sold, table.Rows.Count);
     }
 
     private static string FormatDate(object value)
@@ -136,20 +330,20 @@ public sealed class RestockForm : Form
     {
         string value = (reference ?? string.Empty).Trim();
         if (value.Length == 0) return "—";
-        if (!value.StartsWith("INV-", StringComparison.OrdinalIgnoreCase)) return value;
-        return "#" + (value.Split('-').LastOrDefault() ?? value);
+        return value;
     }
 
     private void MovementsCellFormatting(object sender, DataGridViewCellFormattingEventArgs e)
     {
         if (e.RowIndex < 0 || e.ColumnIndex < 0) return;
-        if (e.ColumnIndex != 2) return;
+        if (_movements.Columns[e.ColumnIndex].Name != "Change") return;
         string reason = _movements.Rows[e.RowIndex].Cells[3].Value?.ToString() ?? string.Empty;
         bool adjustment = new[] { "Damaged", "Expired", "Theft", "Count Correction", "Found" }.Any(item => string.Equals(item, reason, StringComparison.OrdinalIgnoreCase));
         string text = e.Value?.ToString() ?? string.Empty;
         bool positive = text.StartsWith("+");
         e.CellStyle.ForeColor = adjustment ? Theme.Danger : positive ? Theme.Success : Theme.Muted;
         e.CellStyle.Font = Theme.SectionFont;
+        e.CellStyle.SelectionForeColor = e.CellStyle.ForeColor;
     }
 
     private void PostReceipt(object sender, EventArgs e)

@@ -350,12 +350,12 @@ public static class Database
         DataTable table = Query(sql, c => c.Parameters.AddWithValue("@search", search ?? ""));
         return table.AsEnumerable().Select(row => new Customer
         {
-            Id = row.Field<long>("Id").ToString().ToInt(),
-            Name = row.Field<string>("Name"),
-            Phone = row.Field<string>("Phone"),
-            Email = row.Field<string>("Email"),
-            CreatedAt = row.Field<string>("CreatedAt"),
-            TotalSpend = Convert.ToDecimal(row.Field<double>("TotalSpend"))
+            Id = Convert.ToInt32(row["Id"]),
+            Name = Convert.ToString(row["Name"]) ?? string.Empty,
+            Phone = Convert.ToString(row["Phone"]) ?? string.Empty,
+            Email = Convert.ToString(row["Email"]) ?? string.Empty,
+            CreatedAt = Convert.ToString(row["CreatedAt"]) ?? string.Empty,
+            TotalSpend = row.IsNull("TotalSpend") ? 0m : Convert.ToDecimal(row["TotalSpend"])
         }).ToList();
     }
 

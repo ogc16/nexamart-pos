@@ -39,6 +39,7 @@ public sealed class DashboardForm : Form
         BackColor = Theme.Background;
         Font = Theme.BodyFont;
         BuildInterface();
+        VisibleChanged += (s, e) => { if (Visible && IsHandleCreated) LoadData(); };
         LoadData();
     }
 
