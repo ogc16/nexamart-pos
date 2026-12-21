@@ -359,23 +359,29 @@ public static class Database
         }).ToList();
     }
 
+    // MAX on the numeric suffix keeps numbers monotonic if an earlier test row is deleted;
+    // COUNT(*) + 1 would reuse a sequence number after such a deletion.
+    private const string NextInvoiceSql = @"
+        SELECT COALESCE(MAX(CAST(substr(InvoiceNo, length(@prefix) + 1) AS INTEGER)), 0)
+        FROM Sales WHERE InvoiceNo LIKE @prefix || '%'";
+
     public static string NextDisplayInvoice()
     {
         string prefix = "INV-" + DateTime.Today.ToString("yyyyMMdd") + "-";
-        long count = Convert.ToInt64(Scalar("SELECT COUNT(*) FROM Sales WHERE InvoiceNo LIKE @prefix",
-            command => command.Parameters.AddWithValue("@prefix", prefix + "%")));
-        return $"{prefix}{(count + 1):D3}";
+        long sequence = Convert.ToInt64(Scalar(NextInvoiceSql,
+            command => command.Parameters.AddWithValue("@prefix", prefix))) + 1;
+        return $"{prefix}{sequence:D3}";
     }
 
     public static string NextInvoice(SqliteConnection connection, SqliteTransaction transaction)
     {
-        string today = DateTime.Today.ToString("yyyyMMdd");
+        string prefix = "INV-" + DateTime.Today.ToString("yyyyMMdd") + "-";
         using SqliteCommand command = connection.CreateCommand();
         command.Transaction = transaction;
-        command.CommandText = "SELECT COUNT(*) FROM Sales WHERE InvoiceNo LIKE @prefix";
-        command.Parameters.AddWithValue("@prefix", "INV-" + today + "-%");
+        command.CommandText = NextInvoiceSql;
+        command.Parameters.AddWithValue("@prefix", prefix);
         long sequence = Convert.ToInt64(command.ExecuteScalar()) + 1;
-        return $"INV-{today}-{sequence:D3}";
+        return $"{prefix}{sequence:D3}";
     }
 
 

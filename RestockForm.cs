@@ -326,6 +326,19 @@ public sealed class RestockForm : Form
         return value.ToString();
     }
 
+    // Read the committed level inside the active transaction; the form's Product copy may be stale.
+    private static int ReadStock(SqliteConnection connection, SqliteTransaction transaction, int productId)
+    {
+        using SqliteCommand command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = "SELECT StockLevel FROM Products WHERE Id = @id";
+        command.Parameters.AddWithValue("@id", productId);
+        object value = command.ExecuteScalar();
+        if (value == null || value == DBNull.Value)
+            throw new InvalidOperationException(LocaleService.T("restock.stockChangedWhilePosting", "Stock changed while posting the receipt."));
+        return Convert.ToInt32(value);
+    }
+
     private static string ShortReference(string reference)
     {
         string value = (reference ?? string.Empty).Trim();
@@ -352,17 +365,19 @@ public sealed class RestockForm : Form
         if (product == null) { MessageBox.Show(LocaleService.T("restock.chooseProduct", "Choose a product."), LocaleService.T("restock.receiveStock", "Receive Stock"), MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
         int quantity = Convert.ToInt32(_quantity.Value);
         decimal cost = _cost.Value;
-        int before = product.StockLevel;
-        int after = before + quantity;
         string supplier = string.IsNullOrWhiteSpace(_supplier.Text) ? "—" : _supplier.Text.Trim();
         string note = string.IsNullOrWhiteSpace(_note.Text) ? string.Empty : " - " + _note.Text.Trim();
         string reference = supplier + note;
+        int before;
+        int after;
 
         using SqliteConnection connection = Database.Open();
         // BEGIN IMMEDIATE locks writers before we read/compare stock levels.
         using SqliteTransaction transaction = connection.BeginTransaction(deferred: false);
         try
         {
+            before = ReadStock(connection, transaction, product.Id);
+            after = before + quantity;
             using (SqliteCommand update = connection.CreateCommand())
             {
                 update.Transaction = transaction;
@@ -396,15 +411,21 @@ public sealed class RestockForm : Form
         int change = Convert.ToInt32(_adjustQuantity.Value);
         if (change == 0) { MessageBox.Show(LocaleService.T("restock.quantityCannotBeZero", "Quantity cannot be zero."), LocaleService.T("restock.adjustStock", "Adjust Stock"), MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
         string reason = _reason.SelectedItem.ToString();
-        int before = product.StockLevel; int after = before + change;
-        if (after < 0) { MessageBox.Show(LocaleService.T("restock.adjustmentWouldMakeStockNegative", "Adjustment would make stock negative."), LocaleService.T("restock.adjustStock", "Adjust Stock"), MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
+        // Fast UI feedback only; the authoritative check is repeated after reading the committed value.
+        if (product.StockLevel + change < 0) { MessageBox.Show(LocaleService.T("restock.adjustmentWouldMakeStockNegative", "Adjustment would make stock negative."), LocaleService.T("restock.adjustStock", "Adjust Stock"), MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
         string reference = string.IsNullOrWhiteSpace(_adjustNote.Text) ? "—" : _adjustNote.Text.Trim();
+        int before;
+        int after;
 
         using SqliteConnection connection = Database.Open();
         // BEGIN IMMEDIATE locks writers before we read/compare stock levels.
         using SqliteTransaction transaction = connection.BeginTransaction(deferred: false);
         try
         {
+            before = ReadStock(connection, transaction, product.Id);
+            after = before + change;
+            if (after < 0)
+                throw new InvalidOperationException(LocaleService.T("restock.adjustmentWouldMakeStockNegative", "Adjustment would make stock negative."));
             using (SqliteCommand update = connection.CreateCommand())
             {
                 update.Transaction = transaction;

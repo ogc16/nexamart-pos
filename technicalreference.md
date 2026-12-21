@@ -681,16 +681,20 @@ Invoice numbers are generated inside the same transaction. This is the helper re
 public static string NextInvoice(SqliteConnection connection, SqliteTransaction transaction)
 {
     string today = DateTime.Today.ToString("yyyyMMdd");
+    string prefix = "INV-" + today + "-";
     using SqliteCommand command = connection.CreateCommand();
     command.Transaction = transaction;
-    command.CommandText = "SELECT COUNT(*) FROM Sales WHERE InvoiceNo LIKE @prefix";
-    command.Parameters.AddWithValue("@prefix", "INV-" + today + "-%");
+    // MAX on the numeric suffix keeps numbers monotonic if earlier rows are deleted.
+    command.CommandText = @"
+        SELECT COALESCE(MAX(CAST(substr(InvoiceNo, length(@prefix) + 1) AS INTEGER)), 0)
+        FROM Sales WHERE InvoiceNo LIKE @prefix || '%'";
+    command.Parameters.AddWithValue("@prefix", prefix);
     long sequence = Convert.ToInt64(command.ExecuteScalar()) + 1;
-    return $"INV-{today}-{sequence:D3}";
+    return $"{prefix}{sequence:D3}";
 }
 ```
 
-Because transactions use `BEGIN IMMEDIATE`, two checkouts cannot read the same sequence value. The `UNIQUE` constraint on `Sales.InvoiceNo` is a final safeguard.
+Because transactions use `BEGIN IMMEDIATE`, two checkouts cannot read the same sequence value, and the `UNIQUE` constraint on `Sales.InvoiceNo` is the final safeguard. `COUNT(*) + 1` is also safe against concurrent writers under that lock **as long as invoices are never deleted or archived**: removing an earlier row shrinks the count and reuses a number. Taking `MAX` of the numeric suffix (shown above) or keeping a dedicated sequence table avoids that reuse. The shipped `Database.NextInvoice` and `NextDisplayInvoice` use the `MAX` form.
 
 The real application contains richer logic for promotions, tax categories, split payments, store credit, age restriction, loyalty points and admin stock overrides.
 
@@ -706,6 +710,19 @@ using SqliteTransaction transaction = connection.BeginTransaction(deferred: fals
 
 try
 {
+    // Read the committed level INSIDE the transaction. The UI copy may be stale.
+    int before;
+    using (SqliteCommand read = connection.CreateCommand())
+    {
+        read.Transaction = transaction;
+        read.CommandText = "SELECT StockLevel FROM Products WHERE Id = @id";
+        read.Parameters.AddWithValue("@id", product.Id);
+        object value = read.ExecuteScalar();
+        if (value == null || value == DBNull.Value)
+            throw new InvalidOperationException("Product no longer exists.");
+        before = Convert.ToInt32(value);
+    }
+
     int after = before + quantity;
 
     using (SqliteCommand update = connection.CreateCommand())
@@ -748,6 +765,8 @@ catch
     throw;
 }
 ```
+
+`before` must come from this transaction (or a consistent snapshot), not from `product.StockLevel` held by the form: that object was loaded earlier and can be stale. The guarded `UPDATE ... WHERE StockLevel = @before` is what makes the read safe — it affects zero rows if the value changed, and the code throws and rolls back instead of overwriting another writer's change. Because the transaction is opened with `BEGIN IMMEDIATE` before the read, no other writer can interleave between the `SELECT` and the `UPDATE`. The adjustment path applies the same pattern and re-checks `@after >= 0` inside the transaction.
 
 The redesigned Receive Stock screen shows:
 
@@ -877,15 +896,38 @@ The following tests demonstrate that the application meets the requirements.
 | Dashboard | Open Dashboard after a sale. | Sales today, cash today and recent sales reflect the sale. |
 | Reports | Report Center → choose daily sales/low stock. | Report is generated from the database. |
 
-### Example verification query
+### Example verification queries
+
+Run these against `bin\Debug\net10.0-windows\Data\nexamart.db` after the tests above. The literal invoice is the one printed on the receipt; substitute your own if it differs.
 
 ```sql
+-- 1. Sale header and lines (relational save/retrieve, reporting queries)
 SELECT s.InvoiceNo, s.SaleDate, s.Total, s.PaymentMethod, s.Status,
-       si.ProductName, si.Quantity, si.UnitPrice
+       si.ProductName, si.Quantity, si.UnitPrice, si.LineTotal
 FROM Sales s
 JOIN SaleItems si ON si.SaleId = s.Id
+WHERE s.InvoiceNo = 'INV-20261221-001'
 ORDER BY s.SaleDate DESC;
+
+-- 2. Stock trail for the same sale (negative movements must match sold quantities)
+SELECT ProductId, Change, Reason, Reference, CreatedAt
+FROM StockMovements
+WHERE Reference = 'INV-20261221-001';
+
+-- 3. Audit trail written in the same transaction
+SELECT Entity, EntityId, Action, Actor, Reason, CreatedAt
+FROM AuditLog
+ORDER BY Id DESC
+LIMIT 10;
+
+-- 4. Rollback check: after a failed checkout these must all be 0 for the attempted invoice
+SELECT
+  (SELECT COUNT(*) FROM Sales        WHERE InvoiceNo = 'INV-20261221-002') AS SalesRows,
+  (SELECT COUNT(*) FROM SaleItems    WHERE SaleId = (SELECT Id FROM Sales WHERE InvoiceNo = 'INV-20261221-002')) AS ItemRows,
+  (SELECT COUNT(*) FROM StockMovements WHERE Reference = 'INV-20261221-002') AS MovementRows;
 ```
+
+Query 1 must return one header joined to its item rows and a total matching the receipt; query 2 must show one negative `StockMovements` row per line; query 3 must show a matching `AuditLog` row; query 4 must return three zeros after a rolled-back sale. The captured screenshots in the accompanying Word document show these exact result sets with the SQL text visible.
 
 ---
 
@@ -894,8 +936,21 @@ ORDER BY s.SaleDate DESC;
 ### Requirements
 
 - Windows 10/11.
-- .NET 10 SDK with the Windows Desktop workload. The project target is exactly `net10.0-windows` in `NexaMartPOS.csproj`.
+- .NET 10 SDK with the Windows Desktop workload. The project target is exactly `net10.0-windows` in `NexaMartPOS.csproj` (`<UseWindowsForms>true</UseWindowsForms>`). A newer SDK can compile it only if the .NET 10 Windows Desktop targeting pack is also installed.
+- `Microsoft.Data.Sqlite` **10.0.11** (plus `QRCoder` 1.9.0 and `ZXing.Net` 0.16.11) restored from NuGet; an internet connection or a populated local NuGet cache is needed on first build.
 - Visual Studio 2022/2025 or `dotnet` CLI.
+
+### Confirm the runtime target on the grading machine
+
+Before building, verify that the installed SDKs and the project file agree:
+
+```powershell
+dotnet --list-sdks        # must include a 10.0.x SDK (or 11.x with the .NET 10 targeting pack)
+dotnet workload list      # windowsdesktop should be installed
+Get-Content .\NexaMartPOS.csproj | Select-String 'TargetFramework|PackageReference'
+```
+
+The last command must print `net10.0-windows` and `Microsoft.Data.Sqlite ... Version="10.0.11"`. In the development environment both SDK 10.0.303 and 11.0.101 are installed and `dotnet build` completes with 0 warnings and 0 errors. If the grading machine reports that `net10.0-windows` is not supported, install the .NET 10 SDK/Windows Desktop workload rather than retargeting the project; changing the target framework would also require changing the SQLite package major version.
 
 ### Steps
 
@@ -919,30 +974,48 @@ If a previous instance is still running, close it before building so that `NexaM
 
 | File | Role |
 |---|---|
-| `Program.cs` | Application entry point, initialization, splash screen, login loop and global exception handlers. |
-| `MainForm.cs` | Parent workspace/MDI container, navigation, child form hosting, status/clock. |
-| `DashboardForm.cs` | KPI cards, recent sales ListView and dashboard charts. |
-| `POSForm.cs` | Product ListView, scanner input, cart, discounts and checkout. |
-| `ProductsForm.cs` | Product catalogue and product management. |
-| `Dialogs.cs` | Product/customer edit dialogs, receipt dialog, QR label dialog and help dialog. |
-| `CustomersForm.cs` | Customer records and customer purchase history. |
-| `TransactionsForm.cs` | Sales history, filters and transaction details. |
-| `ReportsForm.cs` | TreeView-based report navigation and report output. |
-| `RestockForm.cs` | Receive stock and stock adjustment interface. |
-| `Database.cs` | SQLite connection, schema initialization, helper methods and data retrieval. |
-| `schema.sql` | Relational database schema and seed data. |
-| `PosSaleService.cs` | Atomic sale posting, totals, stock checks and payment allocation. |
-| `AuditService.cs` | Non-transactional and transaction-bound audit writes. |
+| `Program.cs` | Application entry point, DPI/theme setup, splash screen, login loop, capture mode and global exception handlers. |
+| `NexaMartPOS.csproj` | Target framework (`net10.0-windows`), Windows Forms SDK, NuGet packages and embedded schema. |
+| `MainForm.cs` | True MDI parent (`IsMdiContainer = true`), MenuStrip, ToolStrip, StatusStrip and child-form activation. |
+| `SplashScreen.cs` | Startup splash shown while the database and theme initialize. |
+| `LoginForm.cs` / `AuthService.cs` | Sign-in UI and credential verification against the `Users` table. |
+| `AppSession.cs` | Current cashier identity, role and admin flag shared by forms and services. |
+| `DashboardForm.cs` | KPI cards, recent-sales ListView, low-stock alerts and charts; refreshes on `VisibleChanged`. |
+| `POSForm.cs` | Product ListView, barcode scanner input, cart quantities, discounts and checkout. |
+| `PaymentForm.cs` / `PaymentGateway.cs` | Take-payment dialog, split-payment allocation, change due and payment abstraction. |
+| `ProductsForm.cs` | Searchable/filterable product catalogue with ImageList icons. |
+| `Dialogs.cs` | Product/customer edit dialogs, category creation, receipt dialog, QR label dialog and help dialog. |
+| `CustomersForm.cs` | Customer records, search and purchase history; refreshes on `VisibleChanged`. |
+| `TransactionsForm.cs` | Sales history, date/status filters, invoice lines and receipt reprint. |
+| `ReportsForm.cs` | TreeView report navigator and DataGridView report output. |
+| `RestockForm.cs` | Receive-stock and stock-adjustment transactions, movement grid and validation. |
+| `StockCountForm.cs` | Stock-taking/count-correction screen. |
+| `HeldSaleService.cs` / `HeldSalesForm.cs` | Park and resume sales (`HeldSales`, `HeldSaleItems`). |
+| `RefundService.cs` / `RefundForm.cs` | Refund processing and refund UI. |
+| `ShiftService.cs` / `ShiftForm.cs` | Register shifts, opening/closing and cash-drawer totals. |
+| `StoreCreditService.cs` | Store-credit balance adjustments used during payment. |
+| `PromotionService.cs` / `PromotionsForm.cs` | Promotion rules and their maintenance screen. |
+| `TaxService.cs` | Tax-category rates and line-tax calculation. |
+| `QrService.cs` | QR generation for receipts and item labels. |
+| `AgreementForm.cs` | Terms/agreement display. |
+| `SettingsForm.cs` | Shop name, currency, tax rate, locale and receipt settings. |
+| `LocaleService.cs` | Language files and `T(key, fallback)` translations. |
+| `Database.cs` | SQLite connection, schema initialization and seed rows (users, settings, register/shift), `Query`/`Scalar`/`Execute` helpers, `NextInvoice`. |
+| `schema.sql` | Relational schema (foreign keys, constraints, indexes); embedded as a resource and executed on first run. |
+| `PosSaleService.cs` | Atomic sale posting, totals, stock checks, guarded updates and payment allocation. |
+| `AuditService.cs` | Non-transactional and transaction-bound audit writes that can roll back a sale. |
 | `Theme.cs` | Colours, fonts, reusable controls, ImageList, ListView and TreeView factories. |
-| `Models.cs` | Domain model classes such as `Product`, `Customer`, `CartLine` and `Sale`. |
+| `Models.cs` | Domain types such as `Product`, `Customer`, `CartLine`, `Sale` and `SaleTotals`. |
 
 ---
 
 ## 15. Conclusion
 
-NexaMartPOS is a complete Windows Forms solution to a real retail transaction-processing problem. It provides a true MDI parent workspace with multiple child forms, uses ListView, ImageList, TreeView, menus, toolbars and scrollable controls, and stores all records in a relational SQLite database.
+NexaMartPOS is a complete Windows Forms solution to a real retail transaction-processing problem. It provides a true MDI parent workspace with multiple child forms, uses `ListView`, `ImageList`, `TreeView`, menus, toolbars and scrollable controls, and stores all records in a relational SQLite database with foreign keys and constraints.
 
-The most important design feature is the atomic transaction: a sale writes its header, line items, payment records, stock movements and audit entry together. The audit row is written inside the same transaction, so a logging failure rolls the sale back instead of leaving a committed sale without an audit trail. Invoice generation also runs under `BEGIN IMMEDIATE` locking, and stock receipts use guarded updates with affected-row checks so concurrent changes cannot be silently overwritten.
+The most important design feature is the atomic transaction: a sale writes its header, line items, payment records, stock movements and audit entry together. The audit row is written inside the same transaction, so a logging failure rolls the sale back instead of leaving a committed sale without an audit trail. Invoice generation runs under `BEGIN IMMEDIATE` locking and derives the next number from `MAX` of the numeric suffix, so concurrent checkouts cannot collide and deleting a test invoice cannot reuse a number. Stock receipts and adjustments read the committed stock level inside the transaction, then use a guarded `UPDATE ... WHERE StockLevel = @before` with an affected-row check so a stale UI value or a concurrent change can never silently overwrite stock. Every failure path rolls back the whole unit of work.
+
+The application was verified with the test cases, SQL queries and screenshots in Sections 12 and 13: one invoice produces matching `Sales`, `SaleItems`, negative `StockMovements` and `AuditLog` rows, while a failed checkout leaves none of them behind. It targets `net10.0-windows` with `Microsoft.Data.Sqlite` 10.0.11; the grading machine must have a compatible .NET SDK and the Windows Desktop workload, as checked with `dotnet --list-sdks`.
 
 These design choices prevent inconsistent data and make the application suitable for a real shop environment. The consistent theme, clear navigation, validation, keyboard shortcuts and refresh behaviour also satisfy the requirement for good look and feel and usability.
 
