@@ -955,7 +955,7 @@ The last command must print `net10.0-windows` and `Microsoft.Data.Sqlite ... Ver
 ### Steps
 
 ```powershell
-cd "C:\Users\user\OneDrive\Documents\JKUAT\3.1\Application Programming II\NexaMartPOS"
+cd path\to\NexaMartPOS
 dotnet build
 dotnet run
 ```
